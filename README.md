@@ -1,4 +1,4 @@
-# Verified KV Handoff
+# KVWitness: Verified KV Handoff
 
 Integrity checking for the LLM KV cache, from computation through format conversion and transfer to decoding.
 Work in progress for the 2027 OCP Future Technologies Symposium.
