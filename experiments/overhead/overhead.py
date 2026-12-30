@@ -78,8 +78,8 @@ def main():
             return model(ids, use_cache=True, logits_to_keep=1).past_key_values
         cache = prefill(True)
         kv, tg = {}, {}
-        for n, (k, name) in enumerate((("K", "keys"), ("V", "values"))):
-            e = [getattr(cache.layers[l], name) for l in range(len(layers))]; g = [tags[l][:, n * H:(n + 1) * H] for l in range(len(layers))]
+        for n, (k, field) in enumerate((("K", "keys"), ("V", "values"))):
+            e = [getattr(cache.layers[l], field) for l in range(len(layers))]; g = [tags[l][:, n * H:(n + 1) * H] for l in range(len(layers))]
             for i in (range(len(layers)) if a.layerwise else [slice(None)]):
                 x, y = e[i], g[i]
                 kv[k, str(i)] = x.contiguous() if a.layerwise else torch.stack(x)
