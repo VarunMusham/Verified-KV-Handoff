@@ -1,5 +1,5 @@
 [project]
-name = "kvhandoff"
+name = "kvwitness"
 version = "0.1.0"
 description = "Verified KV cache handoff for disaggregated LLM inference"
 requires-python = ">=3.10"

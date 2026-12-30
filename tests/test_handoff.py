@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from kvhandoff import IntegrityError, digest, handoff, seal, unseal
+from kvwitness import IntegrityError, digest, handoff, seal, unseal
 
 LIMITS = {"BF16": 6.0, "MXFP8": 12.0}
 

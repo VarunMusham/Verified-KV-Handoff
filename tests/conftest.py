@@ -3,8 +3,8 @@ import os
 import pytest
 import torch
 
-from kvhandoff import TagMaker, rope_check_vectors, tag_vectors
-from kvhandoff.tag import apply_rope
+from kvwitness import TagMaker, rope_check_vectors, tag_vectors
+from kvwitness.tag import apply_rope
 
 torch.set_default_device(os.environ.get("KVH_TEST_DEVICE", "cpu"))     # set to cuda to test on a GPU
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Speed cost and fault coverage for each model given. Run on the droplet: session.sh <hf-model> [more models]
 # Jobs run one at a time, because timing needs the GPU to itself and parallel model copies stalled it before.
-. /root/kvhandoff/scripts/droplet/env.sh
+. /root/kvwitness/scripts/droplet/env.sh
 mkdir -p results/logs; log=results/logs/session_$(date -u +%Y%m%d_%H%M).log
 step() { echo "== $(date -u +%T) $*"; "$@" 2>&1 | grep -v -i -E "warning|return forward_call"; [ "${PIPESTATUS[0]}" = 0 ] || echo "STEP_FAILED: $*"; }
 {

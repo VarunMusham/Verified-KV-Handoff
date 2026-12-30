@@ -19,9 +19,9 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, DynamicCache
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from kvhandoff import FORMATS, TagMaker, mx_decode, mx_encode, rope_check_vectors, score, tag_vectors  # noqa: E402
-from kvhandoff.formats import flip_bf16  # noqa: E402
-from kvhandoff.tag import apply_rope  # noqa: E402
+from kvwitness import FORMATS, TagMaker, mx_decode, mx_encode, rope_check_vectors, score, tag_vectors  # noqa: E402
+from kvwitness.formats import flip_bf16  # noqa: E402
+from kvwitness.tag import apply_rope  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen2.5-7B")

@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from kvhandoff.formats import FORMATS, bf16_step, flip_bf16, mx_decode, mx_encode
+from kvwitness.formats import FORMATS, bf16_step, flip_bf16, mx_decode, mx_encode
 
 
 def table(fmt):

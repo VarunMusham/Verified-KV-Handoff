@@ -1,8 +1,8 @@
 import pytest
 import torch
 
-from kvhandoff import rope_check_vectors, score
-from kvhandoff.formats import FORMATS, flip_bf16, mx_decode, mx_encode
+from kvwitness import rope_check_vectors, score
+from kvwitness.formats import FORMATS, flip_bf16, mx_decode, mx_encode
 
 
 @pytest.mark.parametrize("name", "KV")

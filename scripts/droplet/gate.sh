@@ -1,6 +1,6 @@
 #!/bin/bash
 # Full gate experiment for one model. Run on the droplet: gate.sh <hf-model>
-. /root/kvhandoff/scripts/droplet/env.sh
+. /root/kvwitness/scripts/droplet/env.sh
 export MODEL=$1 N_HARM=${N_HARM:-4000} BATCH=${BATCH:-62}
 cd experiments/gate; set -e
 python gate.py capture ../../data/corpus.txt
