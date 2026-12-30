@@ -8,12 +8,10 @@ Work in progress for the 2027 OCP Future Technologies Symposium.
 |---|---|
 | `src/kvwitness/` | Library: MX formats, arithmetic tags, seal and unseal |
 | `tests/` | Unit tests |
-| `experiments/gate/` | First experiment: does the tag catch harmful faults? Kept as it was run |
-| `experiments/overhead/` | Speed cost of each step, and a vLLM prefill baseline |
-| `experiments/coverage/` | Which stage catches which fault, and false alarms on clean inputs |
-| `experiments/spread/` | Projection faults that spread through later layers, with no-fault controls |
+| `experiments/chain/` | Main experiment: one fault at any step of a real prefill, judged against fault-free reruns, and scores of clean runs |
+| `experiments/vllm/` | KVWitness as a KV connector for vLLM: cost, and faults in a running prefill and decode pair |
 | `experiments/baselines/` | Cost of running the projection twice |
-| `experiments/demo/` | Prefill and decode in two processes, with recovery |
+| `experiments/gate/`, `coverage/`, `spread/`, `overhead/`, `demo/` | Earlier experiments, kept as they were run. The main experiment replaces their results |
 | `results/` | Measured results, by experiment, model and hardware |
 | `scripts/droplet/` | Set up, push to and pull from an MI300X droplet |
 | `paper/` | Two-page paper. `paper/build.sh` fills in every number from `results/` |
@@ -30,8 +28,9 @@ pytest
 On a droplet:
 ```bash
 ssh root@<ip> 'bash -s' -- Qwen/Qwen2.5-7B < scripts/droplet/setup.sh
+python data/build_prompts.py && scp data/prompts.json root@<ip>:/root/kvwitness/data/
 scripts/droplet/push.sh root@<ip>
-ssh root@<ip> '. /root/kvwitness/scripts/droplet/env.sh && python experiments/overhead/overhead.py'
+ssh root@<ip> '. /root/kvwitness/scripts/droplet/env.sh && bash scripts/droplet/night.sh'
 scripts/droplet/pull.sh root@<ip>
 ```
 
