@@ -3,11 +3,14 @@
 For one head, y = W x + b. With fixed vectors u, the tag t = u . y can be computed without y:
     t = (u W) . x + u . b
 RoPE at position p is an orthogonal map R_p, so u . k = (R_p u) . (R_p k). The tag of a key therefore
-stays the same after RoPE, and the checker rotates u instead. Two vectors are used, (1, 1) and (1, -1) in
-every RoPE pair, so that no coordinate loses its weight at any position.
+stays the same after RoPE, and the checker rotates u instead. Two vectors are used, (s, s) and (s, -s) in
+every RoPE pair, so that no coordinate loses its weight at any position. The sign s = +1 or -1 of each pair is
+pseudo-random but fixed: with equal signs, blocks of values could change places without changing the sum.
 
 Tags are linear checksums. They are not cryptographic and do not protect against a deliberate attacker.
 """
+import hashlib
+
 import torch
 
 from .formats import bf16_step
@@ -17,9 +20,11 @@ NOISE_FLOOR = 1e-20     # variance; keeps near-zero entries from dividing by an 
 
 
 def tag_vectors(dim, device=None):
-    u = torch.ones(N_TAGS, dim, device=device)
-    u[1, dim // 2:] = -1
-    return u
+    """Two sign vectors [2, dim]. The signs are the bits of SHAKE-128("KVWitness"), so any implementation can derive them."""
+    half = dim // 2
+    bits = hashlib.shake_128(b"KVWitness").digest((half + 7) // 8)
+    s = torch.tensor([1.0 - 2 * (bits[i // 8] >> (i % 8) & 1) for i in range(half)], device=device)
+    return torch.stack((torch.cat((s, s)), torch.cat((s, -s))))
 
 
 def apply_rope(x, cos, sin):

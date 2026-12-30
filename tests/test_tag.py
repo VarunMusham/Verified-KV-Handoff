@@ -17,7 +17,7 @@ def test_clean_entries_stay_near_rounding_noise(kv, name):
 def test_rope_leaves_the_tag_unchanged(kv):
     d = kv["K"]
     raw = d["raw"].float()
-    exact = torch.stack((raw.sum(-1), raw[..., :64].sum(-1) - raw[..., 64:].sum(-1)), -1)
+    exact = raw @ tag_vectors(raw.shape[-1]).T
     assert torch.allclose(exact, d["tags"], atol=0.1)
 
 
@@ -25,6 +25,24 @@ def test_no_position_hides_a_coordinate():
     ang = torch.linspace(0, 6.3, 1000)[:, None].expand(-1, 8)
     w = rope_check_vectors(ang.cos(), ang.sin())
     assert (w.abs().amax(1) > 0.99).all()
+
+
+def test_signs_are_fixed():
+    """These bits are part of the record format: changing them breaks every stored tag."""
+    u = tag_vectors(16)
+    assert u.abs().eq(1).all() and torch.equal(u[0, :8], u[0, 8:]) and torch.equal(u[1, :8], -u[1, 8:])
+    assert torch.equal(tag_vectors(128)[0, :8], u[0, :8])
+
+
+@pytest.mark.parametrize("name", "KV")
+@pytest.mark.parametrize("a, b", [(0, 1), (1, 2), (0, 3)])
+def test_swapped_blocks_are_caught(kv, name, a, b):
+    d = kv[name]
+    e = d["entry"]
+    limit = score(e, d["tags"], d["check"]).max() * 1.1
+    order = [0, 1, 2, 3]; order[a], order[b] = b, a
+    bad = e.unflatten(-1, (4, 32))[..., order, :].flatten(-2)
+    assert (score(bad, d["tags"], d["check"]) > limit).float().mean() > 0.95
 
 
 @pytest.mark.parametrize("name", "KV")
