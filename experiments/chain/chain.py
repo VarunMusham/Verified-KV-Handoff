@@ -124,7 +124,7 @@ def main():
         for l in range(L): k.update(kv[0][l].float(), kv[1][l].float(), l)
         return exact(ids[P:][None].expand(n, -1), past_key_values=k, position_ids=torch.arange(P, P + a.cont, device=DEV)[None].expand(n, -1)).logits.log_softmax(-1)
 
-    trip = lambda kv: [mx_decode(*mx_encode(x, F), F)[0].to(torch.bfloat16) for x in kv]
+    trip = lambda kv: [layerwise(got_clean, x) for x in kv]
     def moved(ref, x):
         d = (ref.exp() * (ref - x)).sum(-1).amax(-1); return torch.nan_to_num(d, nan=1e9, posinf=1e9).tolist(), (x.argmax(-1) != ref.argmax(-1)).any(-1).tolist()
 
@@ -155,15 +155,15 @@ def main():
                 if site == "store": kv[j][l, r, h, w] = corrupt_values(kv[j][l, r, h, w], old["kv"][j][l, h, w], f)
             tag, rx, compared, got = torch.zeros(R, device=DEV), torch.zeros(R, device=DEV), torch.zeros(R, dtype=torch.bool, device=DEV), []
             for j in (0, 1):
-                codes, scales = mx_encode(kv[j], F)
+                codes, scales = layerwise(lambda x: mx_encode(x, F), kv[j])
                 for site, r, l, jj, h, w, f in late:
                     if site == "encode" and jj == j:
                         x, y = codes[l, r, h, w], scales[l, r, h, w]
                         if f["convert"] == "scale_bit": y[:, f["block"]] ^= 1 << f["code_bit"]
                         else: corrupt_conversion(x, y, f)
-                compared |= (~conversion_ok(kv[j], codes, scales, F)).any(-1).any(-1).any(-1).any(0)
-                v, step = mx_decode(codes, scales, F); v = v.to(torch.bfloat16); g_ = torch.stack([now["tags"][l, j] for l in range(L)])
-                sealed = noise_code(kv[j], check[j], step, rounds[j])
+                compared |= layerwise(lambda x, c, y: (~conversion_ok(x, c, y, F)).any(-1).any(-1).any(-1), kv[j], codes, scales).any(0)
+                def seal(x, c, y): v, step = mx_decode(c, y, F); return v.to(torch.bfloat16), noise_code(x, check[j], step, rounds[j])
+                v, sealed = layerwise(seal, kv[j], codes, scales); g_ = torch.stack([now["tags"][l, j] for l in range(L)])
                 for site, r, l, jj, h, w, f in late:
                     if site == "decode" and jj == j:
                         if f["values"] == "scale_bit":
@@ -180,6 +180,11 @@ def main():
             print(f"prompt {s}, {time.time() - t0:.0f}s", flush=True)
             save(rows, clean_rows)
     save(rows, clean_rows); print("CHAIN_DONE", len(rows), f"{time.time() - t0:.0f}s", flush=True)
+
+
+def layerwise(fn, *x):
+    """fn on one layer at a time, which needs far less memory than all layers at once and gives the same bits."""
+    y = [fn(*z) for z in zip(*x)]; return tuple(map(torch.stack, zip(*y))) if isinstance(y[0], tuple) else torch.stack(y)
 
 
 got_clean = lambda x: mx_decode(*mx_encode(x, F), F)[0].to(torch.bfloat16)
