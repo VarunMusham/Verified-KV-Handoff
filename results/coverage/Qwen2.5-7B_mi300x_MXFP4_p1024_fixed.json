@@ -1,0 +1,222 @@
+{
+ "commit": "8da7cc095137691539b5b73193676b626c548ab6",
+ "model": "Qwen/Qwen2.5-7B",
+ "format": "MXFP4",
+ "device": "AMD Instinct MI300X VF",
+ "seed": 0,
+ "prompt": 1024,
+ "continuation": 24,
+ "trials": 2000,
+ "limits": {
+  "BF16": 8.0,
+  "MX": 12.0
+ },
+ "limits_from": "fixed",
+ "clean_checks": 6881280,
+ "false_alarms": {
+  "tag_bf16": 0,
+  "receiver_tag": 0,
+  "conversion": 0,
+  "range": 6
+ },
+ "faults": {
+  "one_bit": {
+   "stage": "compute",
+   "live": 1167,
+   "harmful": 167,
+   "harmful_caught": {
+    "tag_bf16": 1.0,
+    "conversion": 0.1737,
+    "handoff": 1.0,
+    "receiver_tag": 0.7425,
+    "range": 0.994
+   },
+   "harmless_flagged": {
+    "tag_bf16": 0.753,
+    "conversion": 0.0,
+    "handoff": 0.753,
+    "receiver_tag": 0.004,
+    "range": 0.027
+   },
+   "harmful_missed_by_handoff": 0,
+   "control_max_kl": 5.548452008952154e-07,
+   "seconds": 6
+  },
+  "zero_lane": {
+   "stage": "compute",
+   "live": 2000,
+   "harmful": 26,
+   "harmful_caught": {
+    "tag_bf16": 0.9615,
+    "conversion": 0.0,
+    "handoff": 0.9615,
+    "receiver_tag": 0.1154,
+    "range": 0.0
+   },
+   "harmless_flagged": {
+    "tag_bf16": 0.9929,
+    "conversion": 0.0,
+    "handoff": 0.9929,
+    "receiver_tag": 0.0015,
+    "range": 0.0
+   },
+   "harmful_missed_by_handoff": 1,
+   "control_max_kl": 6.582420155609725e-07,
+   "seconds": 10
+  },
+  "zero_block": {
+   "stage": "compute",
+   "live": 2000,
+   "harmful": 226,
+   "harmful_caught": {
+    "tag_bf16": 0.9867,
+    "conversion": 0.0,
+    "handoff": 0.9867,
+    "receiver_tag": 0.469,
+    "range": 0.0
+   },
+   "harmless_flagged": {
+    "tag_bf16": 0.9972,
+    "conversion": 0.0,
+    "handoff": 0.9972,
+    "receiver_tag": 0.2931,
+    "range": 0.0
+   },
+   "harmful_missed_by_handoff": 3,
+   "control_max_kl": 1.751177478581667e-06,
+   "seconds": 10
+  },
+  "stale": {
+   "stage": "compute",
+   "live": 2000,
+   "harmful": 132,
+   "harmful_caught": {
+    "tag_bf16": 1.0,
+    "conversion": 0.0,
+    "handoff": 1.0,
+    "receiver_tag": 0.75,
+    "range": 0.0
+   },
+   "harmless_flagged": {
+    "tag_bf16": 1.0,
+    "conversion": 0.0,
+    "handoff": 1.0,
+    "receiver_tag": 0.8753,
+    "range": 0.0
+   },
+   "harmful_missed_by_handoff": 0,
+   "control_max_kl": 1.7877507616503863e-06,
+   "seconds": 10
+  },
+  "scale_off": {
+   "stage": "convert",
+   "live": 2000,
+   "harmful": 356,
+   "harmful_caught": {
+    "tag_bf16": 0.0,
+    "conversion": 1.0,
+    "handoff": 1.0,
+    "receiver_tag": 0.3989,
+    "range": 0.5478
+   },
+   "harmless_flagged": {
+    "tag_bf16": 0.0,
+    "conversion": 1.0,
+    "handoff": 1.0,
+    "receiver_tag": 0.1928,
+    "range": 0.2184
+   },
+   "harmful_missed_by_handoff": 0,
+   "control_max_kl": 1.751177478581667e-06,
+   "seconds": 10
+  },
+  "scale_stale": {
+   "stage": "convert",
+   "live": 1812,
+   "harmful": 70,
+   "harmful_caught": {
+    "tag_bf16": 0.0,
+    "conversion": 1.0,
+    "handoff": 1.0,
+    "receiver_tag": 0.0,
+    "range": 0.0
+   },
+   "harmless_flagged": {
+    "tag_bf16": 0.0,
+    "conversion": 1.0,
+    "handoff": 1.0,
+    "receiver_tag": 0.0178,
+    "range": 0.0029
+   },
+   "harmful_missed_by_handoff": 0,
+   "control_max_kl": 1.751177478581667e-06,
+   "seconds": 9
+  },
+  "codes_zeroed": {
+   "stage": "convert",
+   "live": 2000,
+   "harmful": 205,
+   "harmful_caught": {
+    "tag_bf16": 0.0,
+    "conversion": 1.0,
+    "handoff": 1.0,
+    "receiver_tag": 0.3024,
+    "range": 0.0
+   },
+   "harmless_flagged": {
+    "tag_bf16": 0.0,
+    "conversion": 1.0,
+    "handoff": 1.0,
+    "receiver_tag": 0.1955,
+    "range": 0.0
+   },
+   "harmful_missed_by_handoff": 0,
+   "control_max_kl": 6.73666363582015e-07,
+   "seconds": 10
+  },
+  "blocks_swapped": {
+   "stage": "convert",
+   "live": 2000,
+   "harmful": 627,
+   "harmful_caught": {
+    "tag_bf16": 0.0,
+    "conversion": 1.0,
+    "handoff": 1.0,
+    "receiver_tag": 0.8341,
+    "range": 0.0159
+   },
+   "harmless_flagged": {
+    "tag_bf16": 0.0,
+    "conversion": 1.0,
+    "handoff": 1.0,
+    "receiver_tag": 0.6366,
+    "range": 0.0015
+   },
+   "harmful_missed_by_handoff": 0,
+   "control_max_kl": 2.451135515002534e-06,
+   "seconds": 10
+  },
+  "stuck_bit": {
+   "stage": "convert",
+   "live": 2000,
+   "harmful": 58,
+   "harmful_caught": {
+    "tag_bf16": 0.0,
+    "conversion": 1.0,
+    "handoff": 1.0,
+    "receiver_tag": 0.0345,
+    "range": 0.0
+   },
+   "harmless_flagged": {
+    "tag_bf16": 0.0,
+    "conversion": 1.0,
+    "handoff": 1.0,
+    "receiver_tag": 0.001,
+    "range": 0.0
+   },
+   "harmful_missed_by_handoff": 0,
+   "control_max_kl": 1.751177478581667e-06,
+   "seconds": 10
+  }
+ }
+}
