@@ -1,0 +1,18 @@
+commit f7cb3a7891a97c1e54b74e176c059fe768112fff
+rocm/vllm@sha256:380efeed0d5fa65fc044253adc1ce53a04907d1202b30fb36e175370ee39a003
+== 14:59:42 Qwen/Qwen2.5-7B
+{"tokens": 512, "median_ms": 21.872, "range_ms": [21.587, 22.151]}
+{"tokens": 2048, "median_ms": 63.047, "range_ms": [62.708, 63.436]}
+{"tokens": 8192, "median_ms": 272.147, "range_ms": [271.12, 273.202]}
+== 15:01:22 mistralai/Mistral-7B-v0.1 --tokens 512 2048 4000
+{"tokens": 512, "median_ms": 23.289, "range_ms": [22.885, 23.775]}
+{"tokens": 2048, "median_ms": 68.523, "range_ms": [68.092, 68.846]}
+{"tokens": 4000, "median_ms": 138.798, "range_ms": [138.383, 139.098]}
+== 15:02:55 tiiuae/Falcon3-7B-Base
+{"tokens": 512, "median_ms": 23.7, "range_ms": [23.478, 24.082]}
+{"tokens": 2048, "median_ms": 67.466, "range_ms": [66.93, 67.886]}
+{"tokens": 8192, "median_ms": 287.834, "range_ms": [285.537, 289.245]}
+== 15:04:35 Qwen/Qwen2.5-14B --tokens 2048 8192
+{"tokens": 2048, "median_ms": 118.656, "range_ms": [117.949, 119.306]}
+{"tokens": 8192, "median_ms": 567.968, "range_ms": [565.739, 568.797]}
+VLLM_DONE 15:06:27

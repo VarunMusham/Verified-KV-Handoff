@@ -1,0 +1,35 @@
+{
+ "commit": "f7cb3a7891a97c1e54b74e176c059fe768112fff",
+ "model": "mistralai/Mistral-7B-v0.1",
+ "hardware": "AMD Instinct MI300X VF",
+ "vllm": "0.32.1.dev0+g5df63a720.d20261119",
+ "torch": "2.14.0+rocm10.2.0",
+ "reps": 20,
+ "prefix_caching": false,
+ "runs": [
+  {
+   "tokens": 512,
+   "median_ms": 23.289,
+   "range_ms": [
+    22.885,
+    23.775
+   ]
+  },
+  {
+   "tokens": 2048,
+   "median_ms": 68.523,
+   "range_ms": [
+    68.092,
+    68.846
+   ]
+  },
+  {
+   "tokens": 4000,
+   "median_ms": 138.798,
+   "range_ms": [
+    138.383,
+    139.098
+   ]
+  }
+ ]
+}
