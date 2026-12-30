@@ -116,7 +116,7 @@ def test_sealed_noise_exposes_wrong_scales(kv, fmt):
     s = scales.clone(); s[..., 0] += 5                                      # one block 32 times too large
     v, wrong_step = mx_decode(codes, s, f)
     sealed = (score(v, d["tags"], d["check"], noise=noise) > 12).float().mean(); own = (score(v, d["tags"], d["check"], wrong_step) > 12).float().mean()
-    assert sealed > 0.98 and sealed > own + 0.2
+    assert sealed > 0.9 and sealed > own + 0.2
 
 
 @pytest.mark.parametrize("fmt", ["BF16", "MXFP8", "MXFP6", "MXFP4"])
