@@ -1,0 +1,81 @@
+== 19:06:35 Qwen/Qwen2.5-7B --groups 500
+group 0, 1s
+group 50, 37s
+group 100, 73s
+group 150, 109s
+group 200, 145s
+group 250, 181s
+group 300, 217s
+group 350, 253s
+group 400, 289s
+group 450, 325s
+twin {"trials": 500, "harmful": 0, "kl_median": 0.0, "kl_p95": 0.0, "kl_max": 0.0}
+batch {"trials": 500, "harmful": 330, "kl_median": 0.0088962996378541, "kl_p95": 0.10136351734399796, "kl_max": 0.1697135716676712}
+ulp {"trials": 1000, "harmful": 306, "kl_median": 0.0009321003162767738, "kl_p95": 0.026728861033916473, "kl_max": 0.19699861109256744, "caught": 0, "harmful_caught": 0, "missed_kl_max": 0.19699861109256744, "strong": {"0.03": [32, 0], "0.1": [8, 0], "0.3": [0, 0], "1": [0, 0]}}
+one_bit {"trials": 1000, "harmful": 412, "kl_median": 0.0009615811286494136, "kl_p95": 0.001953386003151536, "kl_max": NaN, "caught": 463, "harmful_caught": 231, "missed_kl_max": 1.1201223134994507, "strong": {"0.03": [112, 92], "0.1": [75, 70], "0.3": [55, 54], "1": [51, 50]}}
+zero_lane {"trials": 1000, "harmful": 365, "kl_median": 0.001578769413754344, "kl_p95": 0.02945036254823208, "kl_max": 1.1184896230697632, "caught": 990, "harmful_caught": 359, "missed_kl_max": 0.40151697397232056, "strong": {"0.03": [46, 44], "0.1": [16, 14], "0.3": [6, 5], "1": [4, 4]}}
+zero_block {"trials": 1000, "harmful": 473, "kl_median": 0.0029975593788549304, "kl_p95": 0.07307208329439163, "kl_max": 10.23810863494873, "caught": 999, "harmful_caught": 473, "missed_kl_max": 0, "strong": {"0.03": [122, 122], "0.1": [41, 41], "0.3": [19, 19], "1": [11, 11]}}
+stale {"trials": 1000, "harmful": 450, "kl_median": 0.0029915350023657084, "kl_p95": 0.0369618758559227, "kl_max": 1.1084033250808716, "caught": 1000, "harmful_caught": 450, "missed_kl_max": 0, "strong": {"0.03": [67, 67], "0.1": [18, 18], "0.3": [4, 4], "1": [1, 1]}}
+stuck_lane {"trials": 1000, "harmful": 527, "kl_median": NaN, "kl_p95": 0.00018269952852278948, "kl_max": 27.50168800354004, "caught": 651, "harmful_caught": 435, "missed_kl_max": 0.07981830835342407, "strong": {"0.03": [224, 216], "0.1": [166, 166], "0.3": [113, 113], "1": [72, 72]}}
+swapped {"trials": 1000, "harmful": 550, "kl_median": 0.004721679026260972, "kl_p95": 0.19849151372909546, "kl_max": 7.120924949645996, "caught": 1000, "harmful_caught": 550, "missed_kl_max": 0, "strong": {"0.03": [187, 187], "0.1": [85, 85], "0.3": [32, 32], "1": [11, 11]}}
+SPREAD_DONE
+== 19:12:56 mistralai/Mistral-7B-v0.1 --groups 500
+group 0, 4s
+group 50, 48s
+group 100, 93s
+group 150, 137s
+group 200, 182s
+group 250, 226s
+group 300, 271s
+group 350, 316s
+group 400, 360s
+group 450, 405s
+twin {"trials": 500, "harmful": 40, "kl_median": 0.0008923999266698956, "kl_p95": 0.0036534424871206284, "kl_max": 0.004633526783436537}
+batch {"trials": 500, "harmful": 80, "kl_median": 0.0010227797320112586, "kl_p95": 0.006471667438745499, "kl_max": 0.02967255562543869}
+ulp {"trials": 1000, "harmful": 154, "kl_median": 0.001135758706368506, "kl_p95": 0.007431576494127512, "kl_max": 0.0840667188167572, "caught": 0, "harmful_caught": 0, "missed_kl_max": 0.0840667188167572, "strong": {"0.03": [10, 0], "0.1": [0, 0], "0.3": [0, 0], "1": [0, 0]}}
+one_bit {"trials": 1000, "harmful": 206, "kl_median": 0.001159837527666241, "kl_p95": 0.001734534278512001, "kl_max": NaN, "caught": 458, "harmful_caught": 126, "missed_kl_max": 0.07993705570697784, "strong": {"0.03": [45, 44], "0.1": [39, 39], "0.3": [37, 37], "1": [36, 36]}}
+zero_lane {"trials": 1000, "harmful": 107, "kl_median": 0.001159757375717163, "kl_p95": 0.006012421101331711, "kl_max": 0.1001686304807663, "caught": 1000, "harmful_caught": 107, "missed_kl_max": 0, "strong": {"0.03": [10, 10], "0.1": [1, 1], "0.3": [0, 0], "1": [0, 0]}}
+zero_block {"trials": 1000, "harmful": 154, "kl_median": 0.001327376114204526, "kl_p95": 0.009267897345125675, "kl_max": 0.09257496148347855, "caught": 1000, "harmful_caught": 154, "missed_kl_max": 0, "strong": {"0.03": [3, 3], "0.1": [0, 0], "0.3": [0, 0], "1": [0, 0]}}
+stale {"trials": 1000, "harmful": 159, "kl_median": 0.0013888590619899333, "kl_p95": 0.006968025118112564, "kl_max": 0.2172134518623352, "caught": 1000, "harmful_caught": 159, "missed_kl_max": 0, "strong": {"0.03": [7, 7], "0.1": [3, 3], "0.3": [0, 0], "1": [0, 0]}}
+stuck_lane {"trials": 1000, "harmful": 303, "kl_median": NaN, "kl_p95": 0.0007419187459163368, "kl_max": 13.469107627868652, "caught": 655, "harmful_caught": 259, "missed_kl_max": 0.10634911805391312, "strong": {"0.03": [109, 107], "0.1": [68, 67], "0.3": [41, 41], "1": [34, 34]}}
+swapped {"trials": 1000, "harmful": 180, "kl_median": 0.0015564606874249876, "kl_p95": 0.010164840146899223, "kl_max": 0.14197055995464325, "caught": 1000, "harmful_caught": 180, "missed_kl_max": 0, "strong": {"0.03": [10, 10], "0.1": [2, 2], "0.3": [0, 0], "1": [0, 0]}}
+SPREAD_DONE
+== 19:20:42 tiiuae/Falcon3-7B-Base --groups 500
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (73104 > 32768). Running this sequence through the model will result in indexing errors
+group 0, 3s
+group 50, 44s
+group 100, 85s
+group 150, 126s
+group 200, 167s
+group 250, 208s
+group 300, 249s
+group 350, 290s
+group 400, 331s
+group 450, 372s
+twin {"trials": 500, "harmful": 0, "kl_median": 0.0, "kl_p95": 0.0, "kl_max": 0.0}
+batch {"trials": 500, "harmful": 90, "kl_median": 0.0009856225224211812, "kl_p95": 0.006229274906218052, "kl_max": 0.019565433263778687}
+ulp {"trials": 1000, "harmful": 65, "kl_median": 0.00014545600424753502, "kl_p95": 0.0012707356363534927, "kl_max": 0.028995852917432785, "caught": 0, "harmful_caught": 0, "missed_kl_max": 0.028995852917432785, "strong": {"0.03": [0, 0], "0.1": [0, 0], "0.3": [0, 0], "1": [0, 0]}}
+one_bit {"trials": 1000, "harmful": 165, "kl_median": 6.335193336009979, "kl_p95": 1.9043021893594414e-05, "kl_max": 11.764456748962402, "caught": 408, "harmful_caught": 119, "missed_kl_max": 0.010863262228667736, "strong": {"0.03": [58, 58], "0.1": [51, 51], "0.3": [42, 42], "1": [39, 39]}}
+zero_lane {"trials": 1000, "harmful": 106, "kl_median": 0.00025446261861361563, "kl_p95": 0.0018044736934825778, "kl_max": 0.02277975156903267, "caught": 1000, "harmful_caught": 106, "missed_kl_max": 0, "strong": {"0.03": [0, 0], "0.1": [0, 0], "0.3": [0, 0], "1": [0, 0]}}
+zero_block {"trials": 1000, "harmful": 118, "kl_median": 0.0003414193488424644, "kl_p95": 0.0032218105625361204, "kl_max": 0.032372552901506424, "caught": 1000, "harmful_caught": 118, "missed_kl_max": 0, "strong": {"0.03": [1, 1], "0.1": [0, 0], "0.3": [0, 0], "1": [0, 0]}}
+stale {"trials": 1000, "harmful": 172, "kl_median": 0.0006221747025847435, "kl_p95": 0.00897560641169548, "kl_max": 0.728298544883728, "caught": 1000, "harmful_caught": 172, "missed_kl_max": 0, "strong": {"0.03": [14, 14], "0.1": [4, 4], "0.3": [1, 1], "1": [0, 0]}}
+stuck_lane {"trials": 1000, "harmful": 385, "kl_median": 3.320949781482341e-05, "kl_p95": 0.0003215347824152559, "kl_max": NaN, "caught": 703, "harmful_caught": 360, "missed_kl_max": 0.0012372542405501008, "strong": {"0.03": [222, 222], "0.1": [160, 160], "0.3": [105, 105], "1": [79, 79]}}
+swapped {"trials": 1000, "harmful": 151, "kl_median": 0.00042376738565508276, "kl_p95": 0.0057328687980771065, "kl_max": 0.06719079613685608, "caught": 1000, "harmful_caught": 151, "missed_kl_max": 0, "strong": {"0.03": [4, 4], "0.1": [0, 0], "0.3": [0, 0], "1": [0, 0]}}
+SPREAD_DONE
+== 19:27:52 Qwen/Qwen2.5-14B --groups 250 --seqs 25
+group 0, 2s
+group 50, 80s
+group 100, 159s
+group 150, 237s
+group 200, 316s
+twin {"trials": 250, "harmful": 0, "kl_median": 0.0, "kl_p95": 0.0, "kl_max": 0.0}
+batch {"trials": 250, "harmful": 50, "kl_median": 0.0017509548924863338, "kl_p95": 0.006679811514914036, "kl_max": 0.013112908229231834}
+ulp {"trials": 500, "harmful": 30, "kl_median": 0.00015084206097526476, "kl_p95": 0.002652794122695923, "kl_max": 0.018402595072984695, "caught": 0, "harmful_caught": 0, "missed_kl_max": 0.018402595072984695, "strong": {"0.03": [0, 0], "0.1": [0, 0], "0.3": [0, 0], "1": [0, 0]}}
+one_bit {"trials": 500, "harmful": 83, "kl_median": 0.0009323265112470835, "kl_p95": 0.0016908515244722366, "kl_max": 22.712142944335938, "caught": 245, "harmful_caught": 67, "missed_kl_max": 0.01644721068441868, "strong": {"0.03": [31, 31], "0.1": [25, 25], "0.3": [25, 25], "1": [25, 25]}}
+zero_lane {"trials": 500, "harmful": 29, "kl_median": 0.00024669697450008243, "kl_p95": 0.004113870207220316, "kl_max": 0.03034687228500843, "caught": 500, "harmful_caught": 29, "missed_kl_max": 0, "strong": {"0.03": [1, 1], "0.1": [0, 0], "0.3": [0, 0], "1": [0, 0]}}
+zero_block {"trials": 500, "harmful": 43, "kl_median": 0.0003547451342456043, "kl_p95": 0.00580780953168869, "kl_max": 0.05818634107708931, "caught": 500, "harmful_caught": 43, "missed_kl_max": 0, "strong": {"0.03": [4, 4], "0.1": [0, 0], "0.3": [0, 0], "1": [0, 0]}}
+stale {"trials": 500, "harmful": 49, "kl_median": 0.0003875615366268903, "kl_p95": 0.005433661863207817, "kl_max": 0.4979585111141205, "caught": 500, "harmful_caught": 49, "missed_kl_max": 0, "strong": {"0.03": [4, 4], "0.1": [1, 1], "0.3": [1, 1], "1": [0, 0]}}
+stuck_lane {"trials": 500, "harmful": 148, "kl_median": NaN, "kl_p95": 0.13381630182266235, "kl_max": 24.849058151245117, "caught": 334, "harmful_caught": 137, "missed_kl_max": 0.0019274671794846654, "strong": {"0.03": [58, 58], "0.1": [38, 38], "0.3": [33, 33], "1": [27, 27]}}
+swapped {"trials": 500, "harmful": 55, "kl_median": 0.0005217363650444895, "kl_p95": 0.008230440318584442, "kl_max": 0.11533330380916595, "caught": 500, "harmful_caught": 55, "missed_kl_max": 0, "strong": {"0.03": [6, 6], "0.1": [2, 2], "0.3": [0, 0], "1": [0, 0]}}
+SPREAD_DONE
+ALL_SPREAD_DONE
