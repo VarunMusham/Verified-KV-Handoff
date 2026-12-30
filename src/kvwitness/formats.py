@@ -4,6 +4,7 @@ MX blocks hold 32 elements that share one power-of-two scale, stored as a biased
 Rounding is to nearest, ties to even. A block containing NaN or Inf gets the NaN scale (0xFF).
 Exponents are read and built with integer operations on the float32 bits, which torch.compile can fuse.
 """
+import math
 from dataclasses import dataclass
 
 import torch
@@ -29,7 +30,7 @@ class MiniFloat:
     @property
     def emax(self):
         """Exponent of the largest finite value."""
-        return int(torch.frexp(torch.tensor(self.max, device="cpu"))[1]) - 1
+        return math.frexp(self.max)[1] - 1
 
 
 MXFP8 = MiniFloat("MXFP8", 4, 3, 448.0)
