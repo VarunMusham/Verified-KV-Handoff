@@ -23,3 +23,6 @@ paper/build/
 .env
 *.pem
 id_*
+# submission portal text, kept local
+docs/submission_portal.txt
+docs/submission-portal.md
