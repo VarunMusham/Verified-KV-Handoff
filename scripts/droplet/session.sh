@@ -3,7 +3,7 @@
 # Jobs run one at a time, because timing needs the GPU to itself and parallel model copies stalled it before.
 . /root/kvwitness/scripts/droplet/env.sh
 mkdir -p results/logs; log=results/logs/session_$(date -u +%Y%m%d_%H%M).log
-step() { echo "== $(date -u +%T) $*"; "$@" 2>&1 | grep -v -i -E "warning|return forward_call"; [ "${PIPESTATUS[0]}" = 0 ] || echo "STEP_FAILED: $*"; }
+step() { echo "== $(date -u +%T) $*"; timeout -k 10 ${STEP_LIMIT:-900} "$@" 2>&1 | grep -v -i -E "warning|return forward_call"; [ "${PIPESTATUS[0]}" = 0 ] || echo "STEP_FAILED: $*"; }
 {
   echo "commit $(cat COMMIT)"; amd-smi static --asic | grep -E "MARKET_NAME|VBIOS" ; python -m pip list 2>/dev/null | grep -E "^(torch|transformers) "
   KVH_TEST_DEVICE=cuda step python -m pytest -q
