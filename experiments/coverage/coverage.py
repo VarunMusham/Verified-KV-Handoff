@@ -105,7 +105,8 @@ def main():
             sb[s, :, j] = score(entry[s, :, j], tags[s, :, j], w[j]); sm[s, :, j] = score(v[:, j], tags[s, :, j], w[j], st[:, j])
     c = a.seqs; lb, lm = sb[:c].max() * 1.1, sm[:c].max() * 1.1; amax = clean.abs().amax(-1)
     lr = amax[:c].amax((0, 3, 4)) * 1.1
-    out = dict(model=a.model, format=a.format, device=torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu",
+    commit = ROOT / "COMMIT"
+    out = dict(commit=commit.read_text().strip() if commit.exists() else None, model=a.model, format=a.format, device=torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu",
                prompt=P, continuation=a.cont, trials=N, limits=dict(BF16=lb.item(), MX=lm.item()),
                clean_checks=sb[c:].numel(), false_alarms=dict(tag_bf16=int((sb[c:] > lb).sum()), receiver_tag=int((sm[c:] > lm).sum()), conversion=conv_bad,
                                                              range=int((amax[c:] > lr[None, :, :, None, None]).sum())), faults={})

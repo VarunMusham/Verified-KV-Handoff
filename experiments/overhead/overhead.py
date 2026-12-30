@@ -64,7 +64,8 @@ def main():
             if on[0]: tags[l] = make(inp[0])
         k.register_forward_hook(hook)
     u = tag_vectors(dim, dev)
-    out = dict(model=a.model, hardware=hw, torch=torch.__version__, compiled=a.compile, layerwise=a.layerwise, batch=a.batch, reps=a.reps,
+    commit = ROOT / "COMMIT"
+    out = dict(commit=commit.read_text().strip() if commit.exists() else None, model=a.model, hardware=hw, torch=torch.__version__, compiled=a.compile, layerwise=a.layerwise, batch=a.batch, reps=a.reps,
                attention=c._attn_implementation, runs=[])
     d = ROOT / "results" / "overhead"; d.mkdir(parents=True, exist_ok=True)
     name = f"{a.model.split('/')[-1]}_{tag_name}_b{a.batch}{'_compiled' if a.compile else ''}{'_layerwise' if a.layerwise else ''}.json"
