@@ -1,0 +1,71 @@
+{
+ "model": "Qwen/Qwen2.5-7B",
+ "hardware": "AMD Instinct MI300X VF",
+ "torch": "2.16.0+rocm10.2",
+ "compiled": true,
+ "layerwise": true,
+ "batch": 1,
+ "reps": 10,
+ "attention": "sdpa",
+ "runs": [
+  {
+   "tokens": 2048,
+   "kv_bytes": 117440512,
+   "median_ms": {
+    "prefill": 70.346,
+    "prefill_with_tags": 70.842,
+    "check_bf16": 2.281,
+    "encode_mxfp8": 0.905,
+    "check_conversion": 0.97,
+    "digest_mxfp8": 3.51,
+    "decode_mxfp8": 0.839,
+    "decode_and_check": 2.174
+   },
+   "range_ms": {
+    "prefill": [
+     69.839,
+     70.648
+    ],
+    "prefill_with_tags": [
+     70.169,
+     71.274
+    ],
+    "check_bf16": [
+     2.212,
+     2.675
+    ],
+    "encode_mxfp8": [
+     0.846,
+     1.077
+    ],
+    "check_conversion": [
+     0.946,
+     1.189
+    ],
+    "digest_mxfp8": [
+     3.311,
+     4.088
+    ],
+    "decode_mxfp8": [
+     0.773,
+     1.017
+    ],
+    "decode_and_check": [
+     2.078,
+     2.574
+    ]
+   },
+   "tag_ms": 0.376,
+   "check_bf16_gb_s": 51.5,
+   "sender_verification_ms": 3.626,
+   "sender_verification_pct_of_prefill": 5.16,
+   "receiver_verification_ms": 1.336,
+   "receiver_verification_pct_of_prefill": 1.9,
+   "bf16_check_only_pct_of_prefill": 3.78,
+   "max_clean_score": {
+    "BF16": 4.9,
+    "MXFP8": 7.08
+   }
+  }
+ ]
+}
