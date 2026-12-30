@@ -1,0 +1,4 @@
+MISSED zero_lane trial 3747 layer 0 K head 0 KL 0.37653 top1 changed True | score 4.85 limit 8.0
+CAUGHT zero_lane median KL 0.0006 lowest score 10.03
+MISSED zero_block trial 350 layer 27 K head 1 KL 0.01151 top1 changed False | score 6.94 limit 8.0
+CAUGHT zero_block median KL 0.0192 lowest score 16.13
