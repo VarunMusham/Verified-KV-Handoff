@@ -10,6 +10,7 @@ capture.pt
 corpus.txt
 # LaTeX build products
 paper/build/
+poster/build/
 *.aux
 *.bbl
 *.blg

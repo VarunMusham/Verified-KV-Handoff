@@ -14,6 +14,7 @@ Work in progress for the 2027 OCP Future Technologies Symposium.
 | `results/` | Measured results, by experiment, model and hardware |
 | `scripts/droplet/` | Set up, push to and pull from an MI300X droplet |
 | `paper/` | Two-page paper. `paper/build.sh` fills in every number from `results/` |
+| `poster/` | A1 poster, built on OCP's template by `poster/make_poster.py` |
 | `submission/` | Answers for the submission form |
 | `docs/` | [Direction](docs/direction.md), [results log](docs/results-log.md), [related work](docs/related-work.md), [call for papers](docs/cfp.md) |
 
