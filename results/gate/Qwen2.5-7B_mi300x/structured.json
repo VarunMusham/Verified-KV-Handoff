@@ -1,0 +1,212 @@
+{
+ "BF16/zero_lane": {
+  "live": 620,
+  "harmful": 7,
+  "harmful_caught": {
+   "tag": 1.0,
+   "tag2": 1.0,
+   "range": 0.0
+  },
+  "all_caught": {
+   "tag": 0.997,
+   "tag2": 0.997,
+   "range": 0.0
+  }
+ },
+ "BF16/zero_block": {
+  "live": 620,
+  "harmful": 44,
+  "harmful_caught": {
+   "tag": 1.0,
+   "tag2": 1.0,
+   "range": 0.0
+  },
+  "all_caught": {
+   "tag": 1.0,
+   "tag2": 1.0,
+   "range": 0.0
+  }
+ },
+ "BF16/multibit_lane": {
+  "live": 620,
+  "harmful": 620,
+  "harmful_caught": {
+   "tag": 1.0,
+   "tag2": 1.0,
+   "range": 1.0
+  },
+  "all_caught": {
+   "tag": 1.0,
+   "tag2": 1.0,
+   "range": 1.0
+  }
+ },
+ "BF16/one_bit": {
+  "live": 615,
+  "harmful": 58,
+  "harmful_caught": {
+   "tag": 1.0,
+   "tag2": 1.0,
+   "range": 0.966
+  },
+  "all_caught": {
+   "tag": 0.598,
+   "tag2": 0.597,
+   "range": 0.101
+  }
+ },
+ "BF16/stale": {
+  "live": 620,
+  "harmful": 32,
+  "harmful_caught": {
+   "tag": 1.0,
+   "tag2": 1.0,
+   "range": 0.0
+  },
+  "all_caught": {
+   "tag": 1.0,
+   "tag2": 1.0,
+   "range": 0.0
+  }
+ },
+ "MXFP8/zero_lane": {
+  "live": 620,
+  "harmful": 17,
+  "harmful_caught": {
+   "tag": 0.765,
+   "tag2": 0.824,
+   "range": 0.0
+  },
+  "all_caught": {
+   "tag": 0.939,
+   "tag2": 0.91,
+   "range": 0.0
+  }
+ },
+ "MXFP8/zero_block": {
+  "live": 620,
+  "harmful": 87,
+  "harmful_caught": {
+   "tag": 0.989,
+   "tag2": 0.989,
+   "range": 0.0
+  },
+  "all_caught": {
+   "tag": 0.992,
+   "tag2": 0.99,
+   "range": 0.0
+  }
+ },
+ "MXFP8/multibit_lane": {
+  "live": 620,
+  "harmful": 620,
+  "harmful_caught": {
+   "tag": 1.0,
+   "tag2": 1.0,
+   "range": 1.0
+  },
+  "all_caught": {
+   "tag": 1.0,
+   "tag2": 1.0,
+   "range": 1.0
+  }
+ },
+ "MXFP8/one_bit": {
+  "live": 512,
+  "harmful": 48,
+  "harmful_caught": {
+   "tag": 0.979,
+   "tag2": 0.979,
+   "range": 0.958
+  },
+  "all_caught": {
+   "tag": 0.168,
+   "tag2": 0.137,
+   "range": 0.098
+  }
+ },
+ "MXFP8/stale": {
+  "live": 620,
+  "harmful": 58,
+  "harmful_caught": {
+   "tag": 0.983,
+   "tag2": 0.948,
+   "range": 0.0
+  },
+  "all_caught": {
+   "tag": 0.994,
+   "tag2": 0.981,
+   "range": 0.0
+  }
+ },
+ "MXFP4/zero_lane": {
+  "live": 620,
+  "harmful": 18,
+  "harmful_caught": {
+   "tag": 0.389,
+   "tag2": 0.389,
+   "range": 0.0
+  },
+  "all_caught": {
+   "tag": 0.194,
+   "tag2": 0.121,
+   "range": 0.0
+  }
+ },
+ "MXFP4/zero_block": {
+  "live": 620,
+  "harmful": 126,
+  "harmful_caught": {
+   "tag": 0.897,
+   "tag2": 0.873,
+   "range": 0.0
+  },
+  "all_caught": {
+   "tag": 0.906,
+   "tag2": 0.898,
+   "range": 0.0
+  }
+ },
+ "MXFP4/multibit_lane": {
+  "live": 620,
+  "harmful": 620,
+  "harmful_caught": {
+   "tag": 1.0,
+   "tag2": 1.0,
+   "range": 1.0
+  },
+  "all_caught": {
+   "tag": 1.0,
+   "tag2": 1.0,
+   "range": 1.0
+  }
+ },
+ "MXFP4/one_bit": {
+  "live": 352,
+  "harmful": 48,
+  "harmful_caught": {
+   "tag": 1.0,
+   "tag2": 0.688,
+   "range": 0.979
+  },
+  "all_caught": {
+   "tag": 0.151,
+   "tag2": 0.097,
+   "range": 0.142
+  }
+ },
+ "MXFP4/stale": {
+  "live": 620,
+  "harmful": 125,
+  "harmful_caught": {
+   "tag": 0.92,
+   "tag2": 0.912,
+   "range": 0.0
+  },
+  "all_caught": {
+   "tag": 0.968,
+   "tag2": 0.965,
+   "range": 0.0
+  }
+ }
+}
