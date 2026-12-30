@@ -8,6 +8,7 @@ would in a server. Sites:
     rope         a key after position encoding, before attention uses it
     store        the cached entry, after attention has used it
     encode       MX codes or scales, at the sender
+    ulp          only the lowest bit of one projection output: a control, no larger than one rounding step
     decode       the receiver's conversion back to BF16, after the digest of the payload was checked
 Every row records the evidence of each check, so any chain of checks can be judged afterwards (see summarize.py).
 
@@ -37,7 +38,7 @@ ap.add_argument("--format", default="MXFP8", choices=[f for f in FORMATS])
 a = ap.parse_args(); P, F, GROUP, RERUNS = a.prompt, FORMATS[a.format], 512, (1, 2, 3, 5, 8)
 LAST = VALUES[:1] + VALUES[2:] + ("scale_bit",)
 ROWS = [(s, k) for s in ("upstream", "project", "project_tag", "rope", "store") for k in VALUES if (s, k) != ("project_tag", "stale")]
-ROWS += [("encode", k) for k in CONVERT + ("scale_bit",)] + [("decode", k) for k in LAST] + [("ulp", "ulp")]
+ROWS += [("encode", k) for k in CONVERT + ("scale_bit",)] + [("decode", k) for k in LAST] + [("ulp", "ulp")] * 6
 R = len(ROWS)
 
 
@@ -106,9 +107,13 @@ def main():
 
     data = prompts(); assert len(data) >= a.prompts + 20, len(data); test, calibration = data[: a.prompts], data[-20:]
     zero = lambda x: (x == 0).sum(-1); size = lambda x: x.float().norm(dim=-1); peak = lambda x: x.float().abs().amax(-1)
-    seen = [[f(x) for f in (peak, zero, size) for x in prefill(ids, 1)] for _, ids in calibration]    # limits of the simple checks: 10% beyond 20 other prompts
-    hi = [torch.stack([s[i] for s in seen]).amax((0, 2, 4), keepdim=True)[0] * 1.1 for i in range(6)]; lo = [torch.stack([s[i] for s in seen]).amin((0, 2, 4), keepdim=True)[0] * 0.9 for i in (4, 5)]
-    simple = lambda kv: torch.stack([(peak(x) > hi[j]).any((0, 2, 3)) | (zero(x) > hi[2 + j].amax()).any((0, 2, 3)) | ((size(x) > hi[4 + j]) | (size(x) < lo[j])).any((0, 2, 3)) for j, x in enumerate(kv)]).any(0)
+    seen = [[f(x) for f in (peak, zero, size) for x in prefill(ids, 1)] for _, ids in calibration]    # normal ranges from 20 other prompts
+    hi = [torch.stack([s[i] for s in seen]).float().amax((0, 2, 4), keepdim=True)[0] for i in range(6)]; lo = [torch.stack([s[i] for s in seen]).amin((0, 2, 4), keepdim=True)[0] for i in (4, 5)]
+    def simple(kv):
+        """How far range, zero count and norm leave their normal range, as three ratios per row. Limits are chosen afterwards."""
+        w = lambda x: x.nan_to_num(nan=1e9, posinf=1e9).amax((0, 2, 3))
+        both = [torch.stack((w(peak(x) / hi[j]), w(zero(x).float()), torch.maximum(w(size(x) / hi[4 + j]), w(lo[j] / size(x).clamp_min(1e-9))))) for j, x in enumerate(kv)]
+        return torch.maximum(*both).T.tolist()
     exact = AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.float32).to(DEV).eval(); lib.apply_rotary_pos_emb = rope_with_faults
 
     def logp(kv, ids):
@@ -129,7 +134,7 @@ def main():
         ref = logp(trip(clean), ids); reruns = []
         for n in RERUNS:
             kl, top = moved(ref[:1], logp(trip(prefill(ids, n)), ids)[:1]); reruns.append((round(kl[0], 6), top[0]))
-        clean_rows.append(dict(prompt=s, domain=domain, reruns=reruns, simple=simple([x[:, :1] for x in clean]).item()))
+        clean_rows.append(dict(prompt=s, domain=domain, reruns=reruns, simple=simple([x[:, :1] for x in clean])[0]))
         for g in range(a.groups):
             plan, info, late = {}, [], []
             for r, (site, kind) in enumerate(ROWS):
@@ -165,8 +170,8 @@ def main():
                     tag = torch.maximum(tag, score(kv[j][l], g_[l], check[j]).amax((1, 2))); rx = torch.maximum(rx, score(v[l], g_[l], check[j], noise=sealed[l]).amax((1, 2)))
                 got.append(v)
             cheap = simple(kv); kl, top = moved(ref, logp(got, ids)); value = lambda x: [round(min(y, 1e9), 3) for y in x.tolist()]
-            for i, k, t1, *e in zip(info, kl, top, value(now["upstream"]), value(now["abft"]), value(tag), compared.tolist(), value(rx), cheap.tolist()):
-                rows.append(i | dict(prompt=s, kl=round(k, 6), top1=t1, upstream=e[0], abft=e[1], tag=e[2], compare=e[3], receive=e[4], simple=e[5]))
+            for i, k, t1, *e in zip(info, kl, top, value(now["upstream"]), value(now["abft"]), value(tag), compared.tolist(), value(rx), cheap):
+                rows.append(i | dict(prompt=s, kl=round(k, 6), top1=t1, upstream=e[0], abft=e[1], tag=e[2], compare=e[3], receive=e[4], simple=[round(min(y, 1e9), 3) for y in e[5]]))
         old = donor
         if s % 5 == 0:
             print(f"prompt {s}, {time.time() - t0:.0f}s", flush=True)
