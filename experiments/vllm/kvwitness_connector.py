@@ -56,7 +56,7 @@ def _wrap_linear(cls):
         result = plain(self, input_)
         if not (STATE["on"] or STATE["plan"]) or not is_forward_context_available(): return result
         out = result[0] if isinstance(result, tuple) else result; plan = STATE["plan"]
-        if plan and isinstance(self, vllm_linear.QKVParallelLinear) and f"layers.{plan['layer']}." in self.prefix:
+        if plan and isinstance(self, vllm_linear.QKVParallelLinear) and f"layers.{plan['layer']}." in self.prefix and out.shape[0] >= plan["token"] + 96:   # a prompt, not a generated token
             n = 2 * self.num_kv_heads * self.v_head_size; col = out.shape[-1] - n + (plan["kv"] * self.num_kv_heads + plan["head"]) * self.v_head_size
             s = slice(plan["token"], plan["token"] + 32), slice(col, col + self.v_head_size); out[s] = corrupt_values(out[s], out[plan["token"] + 64:][:32, s[1]], plan)
         if not STATE["on"]: return result
