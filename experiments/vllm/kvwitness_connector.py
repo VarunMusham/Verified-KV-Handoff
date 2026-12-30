@@ -1,6 +1,7 @@
 """KVWitness inside vLLM: a KV connector that hands the cache of a prefill server to a decode server through shared memory.
 
-It extends vLLM's own ExampleConnector, which decides what to store and load, and replaces how. Modes, set by
+It extends vLLM's own ExampleConnector, which decides what to store and load, and replaces how. The bytes go through one pool of
+shared memory that both servers register with the GPU, so that they are copied by its DMA engines, as a network card would. Modes, set by
 kv_connector_extra_config["mode"], send the same MXFP8 payload:
     none        no check
     checksum    a digest of the payload, as serving systems do today
@@ -9,10 +10,10 @@ Tags are made while each K and V projection runs and are kept in a buffer with t
 follow batching. A sender whose check fails publishes nothing, so the decode server finds no entry and prefills the prompt itself. A
 receiver reads and converts again, up to three times, and then reports the blocks to vLLM as failed.
     layers      the same, and every other linear layer of the prefill is checked
-    cycle       these four in turn, one per request, so that they can be compared within one server
+    cycle       these four, one per request and in a new order for every four requests, so that they can be compared within one server
 Eager execution is needed, because the tags are made by a wrapper around the projections.
 """
-import json, math, os, random, sys, time
+import ctypes, json, math, mmap, os, random, sys, time
 from pathlib import Path
 
 import torch
@@ -32,16 +33,16 @@ MODES = "none", "checksum", "kvwitness", "layers"
 STATE = dict(on=False, layers=False, buffer=None, worst=None, plan=None)
 kernel = torch.compile(handoff.sum_words, dynamic=True)
 digest_tensor = lambda *x: handoff.digest_tensor(*x, kernel=kernel)
-f_check = torch.compile(lambda x, t, w: score(x, t, w).amax())
+f_check = torch.compile(lambda x, t, w, r=2: score(x, t, w, roundings=r).amax())
 f_encode = torch.compile(lambda x: mx_encode(x, F))
 f_decode = torch.compile(lambda c, s: mx_decode(c, s, F)[0].to(torch.bfloat16))
 
 
 @torch.compile
-def f_send(x, c, s, w):
+def f_send(x, c, s, w, roundings):
     """Compare the payload with the original; also give the values the receiver must obtain and the expected noise."""
     v, step = mx_decode(c, s, F)
-    return conversion_ok(x, c, s, F).all(), v.to(torch.bfloat16), noise_code(x, w, step)
+    return conversion_ok(x, c, s, F).all(), v.to(torch.bfloat16), noise_code(x, w, step, roundings)
 
 
 @torch.compile
@@ -63,9 +64,13 @@ def _wrap_linear(cls):
         if isinstance(self, vllm_linear.QKVParallelLinear):
             H, D = self.num_kv_heads, self.v_head_size; q = out.shape[-1] - 2 * H * D
             if not hasattr(self, "kvw"):
-                bias = getattr(self, "bias", None); self.kvw = TagMaker(self.weight[q:], None if bias is None else bias[q:], 2 * H)
+                bias = getattr(self, "bias", None); part = lambda a, b, n, gain=None: TagMaker(self.weight[a:b], None if bias is None else bias[a:b], n, gain)
+                norm = self.__dict__.get("key_norm"); self.kvw = part(q, None, 2 * H) if norm is None else (part(q, q + H * D, H, norm.weight), part(q + H * D, None, H))
                 self.kvw_index = int(self.prefix.split("layers.")[1].split(".")[0])
-            tags = self.kvw(input_).transpose(0, 1)                         # [tokens, 2H, 2]
+            norm = self.__dict__.get("key_norm")
+            if norm is None: tags = self.kvw(input_)
+            else: tags = torch.cat((normalise(self.kvw[0](input_), out[:, q:q + H * D].unflatten(-1, (H, D)).transpose(0, 1), norm.variance_epsilon), self.kvw[1](input_)))
+            tags = tags.transpose(0, 1)                                     # [tokens, 2H, 2]
             context = get_forward_context().attn_metadata; name = next(n for n in context if f"layers.{self.kvw_index}." in n)
             if STATE["buffer"] is not None: STATE["buffer"][self.kvw_index][context[name].slot_mapping[: tags.shape[0]]] = tags
         if STATE["layers"] and out.shape[-1] % GROUP == 0:
@@ -76,6 +81,25 @@ def _wrap_linear(cls):
     cls.forward = forward
 
 
+def _wrap_attention(cls):
+    """Tell the projection about the norm that follows it, which changes the tag of a key."""
+    plain = cls.forward
+    def forward(self, *args, **kwargs):
+        self.qkv_proj.__dict__["key_norm"] = self.k_norm; return plain(self, *args, **kwargs)
+    cls.forward = forward
+
+
+def open_pool(path, size=None):
+    """Shared memory that the GPU can reach directly, as a tensor of bytes."""
+    if size and not os.path.exists(path):
+        with open(path, "wb") as f: os.posix_fallocate(f.fileno(), 0, size)
+    with open(path, "r+b") as f: m = mmap.mmap(f.fileno(), 0)
+    x = torch.frombuffer(m, dtype=torch.uint8); torch.cuda.init()
+    hip = ctypes.CDLL(next(l.split()[-1] for l in open("/proc/self/maps") if "libamdhip64" in l)); hip.hipHostRegister.argtypes = ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint
+    code = hip.hipHostRegister(x.data_ptr(), x.numel(), 0); assert code == 0, f"hipHostRegister returned {code}"
+    return x
+
+
 class KVWitnessConnector(ExampleConnector):
     def __init__(self, vllm_config, role, kv_cache_config):
         super().__init__(vllm_config=vllm_config, role=role, kv_cache_config=kv_cache_config)
@@ -84,12 +108,14 @@ class KVWitnessConnector(ExampleConnector):
         self.timing, self.tables = get("timing", False), {}
         self.producer = role.name == "WORKER" and self._kv_transfer_config.is_kv_producer; self.sent = 0
         if self.producer:
+            from vllm.model_executor.models.qwen3 import Qwen3Attention
             for cls in (vllm_linear.ColumnParallelLinear, vllm_linear.RowParallelLinear): _wrap_linear(cls)
+            _wrap_attention(Qwen3Attention)
             self.prepare()
 
     def prepare(self):
         """Settle the mode and the fault of the next request, before its forward pass."""
-        self.now = MODES[self.sent % 4] if self.mode == "cycle" else self.mode; self.sent += 1
+        self.now = random.Random(self.sent // 4).sample(MODES, 4)[self.sent % 4] if self.mode == "cycle" else self.mode; self.sent += 1
         STATE.update(on=self.now in ("kvwitness", "layers"), layers=self.now == "layers", worst=None)
         if self.fault == "project" and hasattr(self, "kv"): STATE["plan"] = self.draw()
 
@@ -102,6 +128,10 @@ class KVWitnessConnector(ExampleConnector):
     # worker side ------------------------------------------------------------------------------------------------------
     def register_kv_caches(self, kv_caches):
         self.kv = [kv_caches[n] for n in sorted(kv_caches, key=lambda n: int(n.split("layers.")[1].split(".")[0]))]
+        H, D = self.layout(); get = self._kv_transfer_config.get_from_extra_config; pool = get("shared_storage_path", "") + "/pool"
+        self.room = (len(self.kv) * 2 * H * (D + D // 32 * 4 + 9) * get("tokens", 0) // 4096 + 2) * 4096; self.roundings = 4 if "Qwen3" in str(self._vllm_config.model_config.architectures) else 2, 2
+        if self.producer: os.makedirs(os.path.dirname(pool), exist_ok=True)
+        self.pool = open_pool(pool, self.room * get("slots", 0) if self.producer else None)
         if self.producer: n = self.kv[0].shape[0] * self._block_size; STATE["buffer"] = [torch.zeros(n, 2 * self.layout()[0], 2, device=x.device) for x in self.kv]
 
         if self.producer and self.fault == "project": STATE["plan"] = self.draw()
@@ -138,18 +168,20 @@ class KVWitnessConnector(ExampleConnector):
         ok, tags, noise, value, checked = True, None, None, None, STATE["on"]
         if checked:
             tags = torch.stack([x[slots] for x in STATE["buffer"]]).permute(0, 2, 1, 3); tags = torch.stack(tags.chunk(2, 1))     # [K/V, L, H, T, 2]
-            w = self.checks(kv.shape[3], kv.shape[4], kv.device); z = torch.stack([f_check(kv[j], tags[j], w[j]) for j in (0, 1)]); self.clock(t, "tag_check")
+            w = self.checks(kv.shape[3], kv.shape[4], kv.device); z = torch.stack([f_check(kv[j], tags[j], w[j], self.roundings[j]) for j in (0, 1)]); self.clock(t, "tag_check")
         codes, scales = f_encode(kv); self.clock(t, "encode")
         if self.fault == "encode": at = f["kv"], f["layer"], f["head"], slice(f["token"], f["token"] + 32); codes, scales = codes.clone(), scales.clone(); corrupt_conversion(codes[at], scales[at], f)
         if checked:
-            x = [f_send(kv[j], codes[j], scales[j], w[j]) for j in (0, 1)]; self.clock(t, "compare")
+            x = [f_send(kv[j], codes[j], scales[j], w[j], self.roundings[j]) for j in (0, 1)]; self.clock(t, "compare")
             noise = torch.stack([y[2] for y in x]); value = digest_tensor(x[0][1], x[1][1], tags, noise)
             flags = torch.stack([z.amax(), x[0][0].float(), x[1][0].float(), *([STATE["worst"]] if STATE["worst"] is not None else [])]).tolist()
             ok = flags[0] <= LIMIT and flags[1] == flags[2] == 1 and max(flags[3:], default=0) <= LIMIT; self.last = flags
         digest = digest_tensor(codes, scales) if self.now != "none" else None; self.clock(t, "digest")
         parts = {k: v.contiguous() for k, v in dict(codes=codes, scales=scales, tags=tags, noise=noise, value=value, digest=digest).items() if v is not None}
-        item = [(k, v.dtype, tuple(v.shape)) for k, v in parts.items()], torch.cat([v.reshape(-1).view(torch.uint8) for v in parts.values()]).cpu()
-        if ok: torch.save(item, self.path(r) + ".part"); os.replace(self.path(r) + ".part", self.path(r))
+        item = [(k, v.dtype, tuple(v.shape)) for k, v in parts.items()], (self.sent - 1) * self.room, torch.cat([v.reshape(-1).view(torch.uint8) for v in parts.values()])
+        if ok:
+            _, at, data = item; assert data.numel() <= self.room and at + self.room <= self.pool.numel(); self.pool[at:at + data.numel()].copy_(data)
+            torch.save((item[0], at, data.numel()), self.path(r) + ".part"); os.replace(self.path(r) + ".part", self.path(r))
         self.clock(t, "write"); self.note(event="send", mode=self.now, fault=f, tokens=len(r.token_ids), ok=ok, scores=self.last if checked else None, ms=self.steps(t)); STATE["plan"] = None; self.prepare()
 
     def break_values(self, kv):
@@ -170,7 +202,7 @@ class KVWitnessConnector(ExampleConnector):
 
     def attempt(self, r, attempt):
         t = {}; self.clock(t, "start"); b, o, slots = self.split(r); p = self.path(r)
-        parts, data = torch.load(p); data = data.to(self.kv[0].device); x, at = dict.fromkeys(("tags", "digest")), 0
+        parts, start, size = torch.load(p); data = self.pool[start:start + size].to(self.kv[0].device); x, at = dict.fromkeys(("tags", "digest")), 0
         for k, dtype, shape in parts: n = math.prod(shape) * dtype.itemsize; x[k] = data[at:at + n].clone().view(dtype).reshape(shape); at += n
         self.clock(t, "read")
         good, why, mode = True, None, "none" if x["digest"] is None else "checksum" if x["tags"] is None else "kvwitness"
