@@ -33,6 +33,8 @@ ap.add_argument("--trials", type=int, default=1000)
 ap.add_argument("--batch", type=int, default=32)
 ap.add_argument("--format", default="MXFP8", choices=list(FORMATS))
 ap.add_argument("--limits", type=float, nargs=2, metavar=("BF16", "MX"), help="fixed alarm limits instead of calibrated ones")
+ap.add_argument("--seed", type=int, default=0, help="changes the sequence split and every injected fault")
+ap.add_argument("--stage", choices=["compute", "convert"], help="inject only this kind of fault")
 a = ap.parse_args()
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
 torch.set_default_device(DEV)
@@ -51,7 +53,7 @@ def capture():
     need, n = P + a.cont, 2 * a.seqs
     seqs = ids[: need * (len(ids) // need)].view(-1, need)
     if len(seqs) < n: sys.exit(f"need {n} sequences of {need} tokens, have {len(seqs)}")
-    torch.manual_seed(0); seqs = seqs.to(DEV)[torch.randperm(len(seqs))[:n]]
+    torch.manual_seed(a.seed); seqs = seqs.to(DEV)[torch.randperm(len(seqs))[:n]]
     model = load(torch.bfloat16); c = model.config
     L, H = c.num_hidden_layers, c.num_key_value_heads; D = c.hidden_size // c.num_attention_heads
     raw = torch.empty(n, L, 2, H, P, D, dtype=torch.bfloat16); tags = torch.empty(n, L, 2, H, P, 2); cur = [0]
@@ -109,7 +111,7 @@ def main():
     lr = amax[:c].amax((0, 3, 4)) * 1.1
     commit = ROOT / "COMMIT"
     out = dict(commit=commit.read_text().strip() if commit.exists() else None, model=a.model, format=a.format, device=torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu",
-               prompt=P, continuation=a.cont, trials=N, limits=dict(BF16=lb.item(), MX=lm.item()), limits_from="fixed" if a.limits else "calibration",
+               seed=a.seed, prompt=P, continuation=a.cont, trials=N, limits=dict(BF16=lb.item(), MX=lm.item()), limits_from="fixed" if a.limits else "calibration",
                clean_checks=sb[c:].numel(), false_alarms=dict(tag_bf16=int((sb[c:] > lb).sum()), receiver_tag=int((sm[c:] > lm).sum()), conversion=conv_bad,
                                                              range=int((amax[c:] > lr[None, :, :, None, None]).sum())), faults={})
     print(json.dumps({k: v for k, v in out.items() if k != "faults"}), f"{time.time() - t0:.0f}s", flush=True)
@@ -121,9 +123,10 @@ def main():
                      position_ids=torch.arange(P, P + a.cont)[None].expand(len(kv), -1)).logits.log_softmax(-1)
     d = ROOT / "results" / "coverage"; d.mkdir(parents=True, exist_ok=True)
     hw = "cpu" if DEV == "cpu" else "mi300x" if "MI300X" in out["device"] else "cuda"
-    path = d / f"{a.model.split('/')[-1]}_{hw}_{a.format}_p{P}{'_fixed' if a.limits else ''}.json"
+    path = d / f"{a.model.split('/')[-1]}_{hw}_{a.format}_p{P}{'_fixed' if a.limits else ''}{f'_{a.stage}' if a.stage else ''}{f'_seed{a.seed}' if a.seed else ''}.json"
     for pi, pat in enumerate(COMPUTE + CONVERT):
-        t0 = time.time(); torch.manual_seed(100 + pi); R = lambda k: torch.randint(k, (N,))
+        if a.stage and (pat in COMPUTE) != (a.stage == "compute"): continue
+        t0 = time.time(); torch.manual_seed(100 + pi + 1000 * a.seed); R = lambda k: torch.randint(k, (N,))
         s, l, j, h = c + R(c), R(L), R(2), R(H); t = X(R(P - SPAN + 1)) + torch.arange(SPAN)
         o = c + (s - c + 1 + R(c - 1)) % c; at = (X(s), X(l), X(j), X(h), t); isk = (j == 0)[:, None, None]
         e = entry[at]
