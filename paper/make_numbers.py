@@ -51,7 +51,7 @@ at1k = [r for d in clean if d["prompt"] == 1024 for r in d["inputs"].values()]; 
 out["CleanBillions"] = f"{sum(r['checks'] for r in inputs) / 1e9:.1f}"; out["CleanAlarms"] = num(sum(r[f]["alarms"] for r in inputs for f in ("BF16", "MXFP8", "MXFP4")) + sum(r["conversion_alarms"] for r in inputs))
 speed = [r for p in (R / "overhead").glob("*.json") for r in load(p)["runs"]]                      # clean scores were recorded there too
 for f, t in (("BF16", "BF"), ("MXFP8", "MX")):
-    out[f"CleanMax{t}"] = f"{max(r[f]['max'] for r in at1k):.1f}"; out[f"CleanMaxLong{t}"] = f"{max([r[f]['max'] for r in longer] + [r['max_clean_score'][f] for r in speed]):.1f}"
+    out[f"CleanMax{t}"] = f"{max(r[f]['max'] for r in at1k):.2f}"; out[f"CleanMaxLong{t}"] = f"{max([r[f]['max'] for r in longer] + [r['max_clean_score'][f] for r in speed]):.2f}"
 val = [load(R / "coverage" / f"{m}_mi300x_MXFP8_p1024_fixed.json") for m in MODELS.values()]
 out["CheapClean"] = f"{sum(d['clean_checks'] for d in val) / 1e6:.0f}"
 for c, n in (("range", "Range"), ("zeros", "Zeros"), ("norm", "Norm")): out[f"CheapAlarms{n}"] = num(sum(d["false_alarms"][c] for d in val))
