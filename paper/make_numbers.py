@@ -52,6 +52,7 @@ for m in MODELS.values():
     send.append((o["sender_verification_ms"], 100 * o["sender_verification_ms"] / v)); recv.append(100 * o["receiver_verification_ms"] / v)
     p = R / "overhead" / f"{m}_mi300x_b1_compiled_layerwise.json"
     if p.exists(): layer.append(100 * at(p)["sender_verification_ms"] / v)
+for k, (_, p) in zip(MODELS, send): out[f"{k}Send"] = f"{p:.1f}"
 rng = lambda x, f=".1f": (f"{min(x):{f}}", f"{max(x):{f}}")
 out["SendLow"], out["SendHigh"] = rng([p for _, p in send]); out["SendMsLow"], out["SendMsHigh"] = rng([t for t, _ in send]); out["RecvLow"], out["RecvHigh"] = rng(recv); out["LayerLow"], out["LayerHigh"] = rng(layer)
 
