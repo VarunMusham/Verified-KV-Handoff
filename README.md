@@ -33,3 +33,6 @@ scripts/droplet/pull.sh root@<ip>
 ```
 
 All faults are injected in software. Nothing here measures how often real hardware fails.
+
+## License
+Apache 2.0, see [LICENSE](LICENSE).

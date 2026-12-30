@@ -3,6 +3,7 @@ name = "kvwitness"
 version = "0.1.0"
 description = "Verified KV cache handoff for disaggregated LLM inference"
 requires-python = ">=3.10"
+license = "Apache-2.0"
 dependencies = ["torch>=2.4"]
 
 [project.optional-dependencies]
