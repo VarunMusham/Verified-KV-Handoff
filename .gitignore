@@ -30,3 +30,5 @@ docs/submission-portal.md
 # files from OCP, kept local
 docs/2027-OCP-EMEA-FTS-Poster-Template.pptx
 paper/numbers.tex
+# contact emails, printed on the paper and poster only
+paper/contact.txt
