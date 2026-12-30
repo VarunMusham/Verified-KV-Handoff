@@ -1,5 +1,5 @@
 {
- "commit": "191efab10476a473c645d377d1cde5ebfc7bbd62",
+ "commit": "b1b4baea8a63ba29554b3c1269e6e820726b744c",
  "model": "Qwen/Qwen2.5-14B",
  "hardware": "AMD Instinct MI300X VF",
  "torch": "2.16.0+rocm10.2",
@@ -8,124 +8,123 @@
  "batch": 1,
  "reps": 20,
  "attention": "sdpa",
- "source": "rebuilt from results/logs/final_20261230_1426.txt",
  "runs": [
   {
    "tokens": 2048,
    "kv_bytes": 402653184,
    "median_ms": {
-    "prefill": 138.009,
-    "prefill_with_tags": 139.896,
-    "check_bf16": 0.645,
+    "prefill": 138.238,
+    "prefill_with_tags": 139.857,
+    "check_bf16": 0.695,
     "encode_mxfp8": 0.239,
-    "check_conversion": 0.29,
-    "digest_mxfp8": 0.695,
-    "decode_mxfp8": 0.226,
-    "decode_and_check": 1.207
+    "check_conversion": 0.294,
+    "digest_mxfp8": 0.688,
+    "decode_mxfp8": 0.221,
+    "decode_and_check": 1.202
    },
    "range_ms": {
     "prefill": [
-     136.176,
-     138.836
+     136.433,
+     138.688
     ],
     "prefill_with_tags": [
-     138.96,
-     140.578
+     139.313,
+     140.882
     ],
     "check_bf16": [
-     0.625,
-     0.667
+     0.606,
+     0.729
     ],
     "encode_mxfp8": [
-     0.234,
-     0.25
+     0.232,
+     0.255
     ],
     "check_conversion": [
-     0.285,
-     0.314
+     0.289,
+     0.316
     ],
     "digest_mxfp8": [
-     0.679,
-     0.757
+     0.622,
+     0.715
     ],
     "decode_mxfp8": [
-     0.216,
+     0.213,
      0.246
     ],
     "decode_and_check": [
-     1.201,
-     1.24
+     1.177,
+     1.223
     ]
    },
-   "tag_ms": 2.033,
-   "check_bf16_gb_s": 624.4,
-   "sender_verification_ms": 2.968,
-   "sender_verification_pct_of_prefill": 2.15,
-   "receiver_verification_ms": 0.981,
+   "tag_ms": 1.894,
+   "check_bf16_gb_s": 579.5,
+   "sender_verification_ms": 2.883,
+   "sender_verification_pct_of_prefill": 2.09,
+   "receiver_verification_ms": 0.982,
    "receiver_verification_pct_of_prefill": 0.71,
-   "bf16_check_only_pct_of_prefill": 1.94,
+   "bf16_check_only_pct_of_prefill": 1.87,
    "max_clean_score": {
-    "BF16": 4.99,
-    "MXFP8": 7.35
+    "BF16": 5.0,
+    "MXFP8": 8.75
    }
   },
   {
    "tokens": 8192,
    "kv_bytes": 1610612736,
    "median_ms": {
-    "prefill": 585.314,
-    "prefill_with_tags": 591.204,
-    "check_bf16": 2.088,
-    "encode_mxfp8": 0.834,
+    "prefill": 586.391,
+    "prefill_with_tags": 592.322,
+    "check_bf16": 2.078,
+    "encode_mxfp8": 0.829,
     "check_conversion": 1.097,
-    "digest_mxfp8": 2.6,
+    "digest_mxfp8": 2.613,
     "decode_mxfp8": 0.811,
-    "decode_and_check": 4.486
+    "decode_and_check": 4.444
    },
    "range_ms": {
     "prefill": [
-     578.007,
-     587.644
+     583.771,
+     589.737
     ],
     "prefill_with_tags": [
-     586.292,
-     593.194
+     589.154,
+     595.357
     ],
     "check_bf16": [
-     2.041,
-     2.149
+     2.06,
+     2.107
     ],
     "encode_mxfp8": [
-     0.828,
-     0.85
+     0.822,
+     0.839
     ],
     "check_conversion": [
-     1.059,
-     1.114
+     1.087,
+     1.111
     ],
     "digest_mxfp8": [
-     2.584,
-     2.614
+     2.592,
+     2.627
     ],
     "decode_mxfp8": [
-     0.801,
-     0.829
+     0.798,
+     0.825
     ],
     "decode_and_check": [
-     4.452,
-     4.522
+     4.417,
+     4.471
     ]
    },
-   "tag_ms": 5.847,
-   "check_bf16_gb_s": 771.4,
-   "sender_verification_ms": 9.032,
-   "sender_verification_pct_of_prefill": 1.54,
-   "receiver_verification_ms": 3.675,
-   "receiver_verification_pct_of_prefill": 0.63,
-   "bf16_check_only_pct_of_prefill": 1.36,
+   "tag_ms": 5.449,
+   "check_bf16_gb_s": 775.1,
+   "sender_verification_ms": 8.625,
+   "sender_verification_pct_of_prefill": 1.47,
+   "receiver_verification_ms": 3.634,
+   "receiver_verification_pct_of_prefill": 0.62,
+   "bf16_check_only_pct_of_prefill": 1.28,
    "max_clean_score": {
-    "BF16": 5.27,
-    "MXFP8": 8.11
+    "BF16": 5.56,
+    "MXFP8": 8.86
    }
   }
  ]

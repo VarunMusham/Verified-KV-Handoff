@@ -1,0 +1,23 @@
+{
+ "commit": "b1b4baea8a63ba29554b3c1269e6e820726b744c",
+ "model": "mistralai/Mistral-7B-v0.1",
+ "hardware": "AMD Instinct MI300X VF",
+ "tokens": 2048,
+ "reps": 20,
+ "clean_max_score": 3.1,
+ "clean_recompute_differs": false,
+ "median_ms": {
+  "tag": 2.523,
+  "recompute": 3.513
+ },
+ "range_ms": {
+  "tag": [
+   2.503,
+   2.738
+  ],
+  "recompute": [
+   3.48,
+   3.56
+  ]
+ }
+}
