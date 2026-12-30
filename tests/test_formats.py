@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from kvwitness.formats import FORMATS, bf16_step, flip_bf16, mx_decode, mx_encode
+from kvwitness.formats import FORMATS, bf16_step, conversion_ok, flip_bf16, mx_decode, mx_encode
 
 
 def table(fmt):
@@ -57,3 +57,22 @@ def test_zero_block():
 def test_bf16_step_matches_next_value():
     x = torch.tensor([1.0, 1.5, 3.0, 0.1], dtype=torch.bfloat16)
     assert torch.equal(flip_bf16(x, 0).float().sub(x.float()).abs(), bf16_step(x))
+
+
+@pytest.mark.parametrize("fmt", FORMATS.values(), ids=lambda f: f.name)
+def test_conversion_check(fmt):
+    torch.manual_seed(2)
+    x = (torch.randn(500, 64) * torch.exp2(torch.randint(-20, 20, (500, 1)).float())).to(torch.bfloat16)
+    x[0], x[1, 5] = 0, torch.nan
+    codes, scales = mx_encode(x, fmt)
+    ok = conversion_ok(x, codes, scales, fmt)
+    assert ok[2:].all() and ok[0].all() and ok[1].tolist() == [False, True]
+    x, codes, scales = x[2:], codes[2:], scales[2:]
+    for d in (-3, -1, 1, 3):                                                # wrong shared scale
+        assert not conversion_ok(x, codes, (scales.int() + d).to(torch.uint8), fmt).any()
+    for bad in (torch.zeros_like(codes), codes.roll(32, -1), codes.roll(1, 0)):
+        assert (~conversion_ok(x, bad, scales, fmt)).float().mean() > 0.99
+    for bit in range(fmt.bits):                                             # any flipped bit of the largest value
+        i = x.float().abs().argmax(-1, keepdim=True)
+        bad = codes.scatter(-1, i, codes.gather(-1, i) ^ (1 << bit))
+        assert (~conversion_ok(x, bad, scales, fmt)).any(-1).float().mean() > 0.95
