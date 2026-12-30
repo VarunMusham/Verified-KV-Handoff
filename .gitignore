@@ -11,6 +11,7 @@ corpus.txt
 # LaTeX build products
 paper/build/
 poster/build/
+submission/build/
 *.aux
 *.bbl
 *.blg
