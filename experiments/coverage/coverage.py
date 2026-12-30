@@ -32,6 +32,7 @@ ap.add_argument("--seqs", type=int, default=16, help="sequences for calibration,
 ap.add_argument("--trials", type=int, default=1000)
 ap.add_argument("--batch", type=int, default=32)
 ap.add_argument("--format", default="MXFP8", choices=list(FORMATS))
+ap.add_argument("--limits", type=float, nargs=2, metavar=("BF16", "MX"), help="fixed alarm limits instead of calibrated ones")
 a = ap.parse_args()
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
 torch.set_default_device(DEV)
@@ -104,10 +105,11 @@ def main():
         for j in (0, 1):
             sb[s, :, j] = score(entry[s, :, j], tags[s, :, j], w[j]); sm[s, :, j] = score(v[:, j], tags[s, :, j], w[j], st[:, j])
     c = a.seqs; lb, lm = sb[:c].max() * 1.1, sm[:c].max() * 1.1; amax = clean.abs().amax(-1)
+    if a.limits: lb, lm = torch.tensor(a.limits)
     lr = amax[:c].amax((0, 3, 4)) * 1.1
     commit = ROOT / "COMMIT"
     out = dict(commit=commit.read_text().strip() if commit.exists() else None, model=a.model, format=a.format, device=torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu",
-               prompt=P, continuation=a.cont, trials=N, limits=dict(BF16=lb.item(), MX=lm.item()),
+               prompt=P, continuation=a.cont, trials=N, limits=dict(BF16=lb.item(), MX=lm.item()), limits_from="fixed" if a.limits else "calibration",
                clean_checks=sb[c:].numel(), false_alarms=dict(tag_bf16=int((sb[c:] > lb).sum()), receiver_tag=int((sm[c:] > lm).sum()), conversion=conv_bad,
                                                              range=int((amax[c:] > lr[None, :, :, None, None]).sum())), faults={})
     print(json.dumps({k: v for k, v in out.items() if k != "faults"}), f"{time.time() - t0:.0f}s", flush=True)
@@ -119,7 +121,7 @@ def main():
                      position_ids=torch.arange(P, P + a.cont)[None].expand(len(kv), -1)).logits.log_softmax(-1)
     d = ROOT / "results" / "coverage"; d.mkdir(parents=True, exist_ok=True)
     hw = "cpu" if DEV == "cpu" else "mi300x" if "MI300X" in out["device"] else "cuda"
-    path = d / f"{a.model.split('/')[-1]}_{hw}_{a.format}_p{P}.json"
+    path = d / f"{a.model.split('/')[-1]}_{hw}_{a.format}_p{P}{'_fixed' if a.limits else ''}.json"
     for pi, pat in enumerate(COMPUTE + CONVERT):
         t0 = time.time(); torch.manual_seed(100 + pi); R = lambda k: torch.randint(k, (N,))
         s, l, j, h = c + R(c), R(L), R(2), R(H); t = X(R(P - SPAN + 1)) + torch.arange(SPAN)
