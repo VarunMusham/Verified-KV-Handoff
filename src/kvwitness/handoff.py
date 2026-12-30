@@ -1,16 +1,16 @@
-"""Verified KV handoff: check in BF16, convert, check again, then seal the exact bytes.
+"""Verified KV handoff: check in BF16, convert, check the conversion, then seal the exact bytes.
 
-    sender    BF16 entry --tag check--> convert to MX --tag check--> digest of the bytes --> record
+    sender    BF16 entry --tag check--> convert to MX --compare with original--> digest of the bytes --> record
     receiver  digest of the bytes --> convert for local use --tag check--> cache
 
-The tag covers computation and conversion, where bytes legitimately change. The digest covers storage and
-transfer, where they must not.
+The sender still holds the original, so it can check its own conversion exactly. The receiver does not, so
+it relies on the tag. The digest covers storage and transfer, where no byte may change.
 """
 from dataclasses import dataclass
 
 import torch
 
-from .formats import FORMATS, mx_decode, mx_encode
+from .formats import FORMATS, conversion_ok, mx_decode, mx_encode
 from .tag import score
 
 VERSION = 1
@@ -67,8 +67,9 @@ def seal(entry, tags, check, limits, fmt="MXFP8"):
         payload = (entry,)
     else:
         payload = mx_encode(entry, FORMATS[fmt])
-        values, step = mx_decode(*payload, FORMATS[fmt])
-        _require("convert", score(values, tags, check, step), limits[fmt])
+        bad = int((~conversion_ok(entry, *payload, FORMATS[fmt])).any(-1).sum())
+        if bad:
+            raise IntegrityError("convert", bad)
     return payload, Record(VERSION, fmt, tuple(entry.shape), tags, digest(*payload, tags))
 
 
