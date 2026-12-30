@@ -60,3 +60,22 @@ def test_digest_depends_on_position_and_odd_lengths():
     a = torch.arange(37, dtype=torch.uint8)
     assert digest(a) != digest(a.flip(0)) and digest(a) == digest(a.clone())
     assert digest(a[:16], a[16:32]) == digest(a[:32])
+
+
+def test_a_valid_record_of_another_request_is_refused(kv):
+    d = kv["K"]
+    payload, rec = seal(d["entry"], d["tags"], d["check"], LIMITS, identity="request-1/layer-0/K")
+    unseal(payload, rec, d["check"], LIMITS, identity="request-1/layer-0/K")
+    with pytest.raises(IntegrityError) as e:
+        unseal(payload, rec, d["check"], LIMITS, identity="request-2/layer-0/K")
+    assert e.value.stage == "identity"
+
+
+@pytest.mark.parametrize("field, value", [("identity", "request-2"), ("fmt", "MXFP6"), ("shape", (1,))])
+def test_header_is_covered_by_the_digest(kv, field, value):
+    d = kv["K"]
+    payload, rec = seal(d["entry"], d["tags"], d["check"], LIMITS, identity="request-1")
+    setattr(rec, field, value)
+    with pytest.raises(IntegrityError) as e:
+        unseal(payload, rec, d["check"], LIMITS)
+    assert e.value.stage == "transfer"
