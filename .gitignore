@@ -32,3 +32,5 @@ docs/2027-OCP-EMEA-FTS-Poster-Template.pptx
 paper/numbers.tex
 # contact emails, printed on the paper and poster only
 paper/contact.txt
+# notes, kept local
+reviews/
