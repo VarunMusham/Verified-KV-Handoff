@@ -66,6 +66,8 @@ def main():
     u = tag_vectors(dim, dev)
     out = dict(model=a.model, hardware=hw, torch=torch.__version__, compiled=a.compile, layerwise=a.layerwise, batch=a.batch, reps=a.reps,
                attention=c._attn_implementation, runs=[])
+    d = ROOT / "results" / "overhead"; d.mkdir(parents=True, exist_ok=True)
+    name = f"{a.model.split('/')[-1]}_{tag_name}_b{a.batch}{'_compiled' if a.compile else ''}{'_layerwise' if a.layerwise else ''}.json"
     for T in a.tokens:
         ids = torch.randint(1000, c.vocab_size, (a.batch, T), device=dev)
         cos, sin = model.model.rotary_emb(torch.zeros(1, 1, device=dev), torch.arange(T, device=dev)[None])
@@ -111,9 +113,7 @@ def main():
                  bf16_check_only_pct_of_prefill=round(100 * (paired + med["check_bf16"]) / p, 2),
                  max_clean_score=dict(BF16=round(base, 2), MXFP8=round(mx, 2)))
         out["runs"].append(r); print(json.dumps(r), flush=True)
-    d = ROOT / "results" / "overhead"; d.mkdir(parents=True, exist_ok=True)
-    name = f"{a.model.split('/')[-1]}_{tag_name}_b{a.batch}{'_compiled' if a.compile else ''}{'_layerwise' if a.layerwise else ''}.json"
-    (d / name).write_text(json.dumps(out, indent=1) + "\n", newline="\n")
+        (d / name).write_text(json.dumps(out, indent=1) + "\n", newline="\n")      # after every run, so a later failure loses nothing
 
 
 main()
