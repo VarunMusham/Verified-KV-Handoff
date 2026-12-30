@@ -1,10 +1,11 @@
 """Speed cost of each handoff step, compared with the prefill that produced the KV data.
 
-Every step runs layer by layer on the real cache. Prefill uses Hugging Face Transformers, which is slower
+Each step handles all layers in one call per tensor kind, as a server with pooled KV memory could; --layerwise
+runs one call per layer instead. Stacking the layers is not timed. Prefill uses Hugging Face Transformers, which is slower
 than a tuned server such as vLLM, so percentages of prefill are optimistic. Absolute times and GB/s are
 reported for that reason. Random token ids are used because timing does not depend on the text.
 
-Usage: python overhead.py [--model M] [--tokens 512 2048 8192] [--batch 1] [--reps 10] [--compile]
+Usage: python overhead.py [--model M] [--tokens 512 2048 8192] [--batch 1] [--reps 10] [--compile] [--layerwise]
 """
 import argparse, json, platform, statistics, sys, time
 from pathlib import Path
@@ -14,7 +15,7 @@ from transformers import AutoModelForCausalLM
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from kvwitness import FORMATS, TagMaker, mx_decode, mx_encode, rope_check_vectors, score, tag_vectors  # noqa: E402
+from kvwitness import FORMATS, TagMaker, conversion_ok, mx_decode, mx_encode, rope_check_vectors, score, tag_vectors  # noqa: E402
 from kvwitness.handoff import digest_tensor  # noqa: E402
 
 ap = argparse.ArgumentParser()
@@ -23,6 +24,7 @@ ap.add_argument("--tokens", type=int, nargs="+", default=[512, 2048, 8192])
 ap.add_argument("--batch", type=int, default=1)
 ap.add_argument("--reps", type=int, default=10)
 ap.add_argument("--compile", action="store_true")
+ap.add_argument("--layerwise", action="store_true")
 a = ap.parse_args()
 
 gpu = torch.cuda.is_available()
@@ -31,7 +33,16 @@ hw = torch.cuda.get_device_name(0) if gpu else platform.processor()
 tag_name = "cpu" if not gpu else "mi300x" if "MI300X" in hw else "cuda"
 fmt = FORMATS["MXFP8"]
 wrap = torch.compile if a.compile else (lambda f: f)
-f_score, f_enc, f_dec, f_dig = wrap(score), wrap(lambda x: mx_encode(x, fmt)), wrap(lambda c, s: mx_decode(c, s, fmt)), digest_tensor
+f_enc, f_dec, f_dig = wrap(lambda x: mx_encode(x, fmt)), wrap(lambda c, s: mx_decode(c, s, fmt)[0].to(torch.bfloat16)), digest_tensor
+f_check = wrap(lambda x, t, w: score(x, t, w).amax())
+f_conv = wrap(lambda x, c, s: conversion_ok(x, c, s, fmt).all())
+
+
+@wrap
+def f_receive(c, s, t, w):
+    """Convert for local use and check the result against the tag, in one pass."""
+    v, step = mx_decode(c, s, fmt)
+    return v.to(torch.bfloat16), score(v, t, w, step).amax()
 
 
 def timed(fn):
@@ -46,13 +57,14 @@ def main():
     model = AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.bfloat16).to(dev).eval()
     c = model.config; H, dim = c.num_key_value_heads, c.hidden_size // c.num_attention_heads
     layers = model.model.layers; tags, on = {}, [False]
-    for l, layer in enumerate(layers):
-        for kind, p in (("K", layer.self_attn.k_proj), ("V", layer.self_attn.v_proj)):
-            def hook(_m, inp, _out, key=(l, kind), make=wrap(TagMaker(p.weight, p.bias, H).__call__)):
-                if on[0]: tags[key] = make(inp[0])
-            p.register_forward_hook(hook)
+    for l, layer in enumerate(layers):                                      # K and V share their input, so tag both at once
+        k, v = layer.self_attn.k_proj, layer.self_attn.v_proj
+        both = TagMaker(torch.cat((k.weight, v.weight)), None if k.bias is None else torch.cat((k.bias, v.bias)), 2 * H)
+        def hook(_m, inp, _out, l=l, make=both):
+            if on[0]: tags[l] = make(inp[0])
+        k.register_forward_hook(hook)
     u = tag_vectors(dim, dev)
-    out = dict(model=a.model, hardware=hw, torch=torch.__version__, compiled=a.compile, batch=a.batch, reps=a.reps,
+    out = dict(model=a.model, hardware=hw, torch=torch.__version__, compiled=a.compile, layerwise=a.layerwise, batch=a.batch, reps=a.reps,
                attention=c._attn_implementation, runs=[])
     for T in a.tokens:
         ids = torch.randint(1000, 50000, (a.batch, T), device=dev)
@@ -62,19 +74,26 @@ def main():
             on[0] = tagged
             return model(ids, use_cache=True, logits_to_keep=1).past_key_values
         cache = prefill(True)
-        kv = {(l, k): getattr(cache.layers[l], n).contiguous() for l in range(len(layers)) for k, n in (("K", "keys"), ("V", "values"))}
-        enc = {i: f_enc(x) for i, x in kv.items()}; dec = {i: f_dec(*x) for i, x in enc.items()}
-        base = max(f_score(x, tags[i], w[i[1]]).max().item() for i, x in kv.items())
-        mx = max(f_score(dec[i][0], tags[i], w[i[1]], dec[i][1]).max().item() for i in kv)
+        kv, tg = {}, {}
+        for n, (k, name) in enumerate((("K", "keys"), ("V", "values"))):
+            e = [getattr(cache.layers[l], name) for l in range(len(layers))]; g = [tags[l][:, n * H:(n + 1) * H] for l in range(len(layers))]
+            for i in (range(len(layers)) if a.layerwise else [slice(None)]):
+                x, y = e[i], g[i]
+                kv[k, str(i)] = x.contiguous() if a.layerwise else torch.stack(x)
+                tg[k, str(i)] = y.contiguous() if a.layerwise else torch.stack(y)
+        enc = {i: f_enc(x) for i, x in kv.items()}
+        base = max(f_check(x, tg[i], w[i[0]]).item() for i, x in kv.items())
+        mx = max(f_receive(*enc[i], tg[i], w[i[0]])[1].item() for i in kv)
+        assert all(f_conv(x, *enc[i]).item() for i, x in kv.items())
         steps = {
             "prefill": lambda: prefill(False),
             "prefill_with_tags": lambda: prefill(True),
-            "check_bf16": lambda: [f_score(x, tags[i], w[i[1]]).max() for i, x in kv.items()],
+            "check_bf16": lambda: [f_check(x, tg[i], w[i[0]]) for i, x in kv.items()],
             "encode_mxfp8": lambda: [f_enc(x) for x in kv.values()],
-            "decode_mxfp8": lambda: [f_dec(*x) for x in enc.values()],
-            "check_mxfp8": lambda: [f_score(dec[i][0], tags[i], w[i[1]], dec[i][1]).max() for i in kv],
+            "check_conversion": lambda: [f_conv(x, *enc[i]) for i, x in kv.items()],
             "digest_mxfp8": lambda: [f_dig(*x) for x in enc.values()],
-            "digest_bf16": lambda: [f_dig(x) for x in kv.values()],
+            "decode_mxfp8": lambda: [f_dec(*x) for x in enc.values()],
+            "decode_and_check": lambda: [f_receive(*enc[i], tg[i], w[i[0]]) for i in kv],
         }
         for f in steps.values(): f(); f()                                   # warm up, including compilation
         ms = {k: [] for k in steps}
@@ -83,16 +102,17 @@ def main():
         med = {k: statistics.median(v) for k, v in ms.items()}; p = med["prefill"]
         paired = statistics.median(y - x for x, y in zip(ms["prefill"], ms["prefill_with_tags"]))
         size = sum(x.numel() * 2 for x in kv.values())
-        ours = paired + med["check_bf16"] + med["decode_mxfp8"] + med["check_mxfp8"]
+        sender = paired + med["check_bf16"] + med["check_conversion"]; recv = med["decode_and_check"] - med["decode_mxfp8"]
         r = dict(tokens=T, kv_bytes=size, median_ms={k: round(v, 3) for k, v in med.items()},
                  range_ms={k: [round(min(v), 3), round(max(v), 3)] for k, v in ms.items()},
                  tag_ms=round(paired, 3), check_bf16_gb_s=round(size / med["check_bf16"] / 1e6, 1),
-                 sender_verification_ms=round(ours, 3), sender_verification_pct_of_prefill=round(100 * ours / p, 2),
+                 sender_verification_ms=round(sender, 3), sender_verification_pct_of_prefill=round(100 * sender / p, 2),
+                 receiver_verification_ms=round(recv, 3), receiver_verification_pct_of_prefill=round(100 * recv / p, 2),
                  bf16_check_only_pct_of_prefill=round(100 * (paired + med["check_bf16"]) / p, 2),
                  max_clean_score=dict(BF16=round(base, 2), MXFP8=round(mx, 2)))
         out["runs"].append(r); print(json.dumps(r), flush=True)
     d = ROOT / "results" / "overhead"; d.mkdir(parents=True, exist_ok=True)
-    name = f"{a.model.split('/')[-1]}_{tag_name}_b{a.batch}{'_compiled' if a.compile else ''}.json"
+    name = f"{a.model.split('/')[-1]}_{tag_name}_b{a.batch}{'_compiled' if a.compile else ''}{'_layerwise' if a.layerwise else ''}.json"
     (d / name).write_text(json.dumps(out, indent=1) + "\n", newline="\n")
 
 
