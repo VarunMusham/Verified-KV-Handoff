@@ -121,6 +121,12 @@ def prefill_worker(a, port, prompts):
         for s in SETUPS:                                                    # warm up, including compilation
             for k in FAULTS: r = serve(sock, s, k, 0); print("warm-up", s, k, r["caught"], f"{r['ms']:.0f} ms", flush=True)
         send(sock, dict(op="drop")); recv(sock); ids = list(range(a.requests)); out = {}
+        if a.timing:                                                        # fault-free, alternating set-ups so that drift hits all of them
+            ms = {s: [] for s in SETUPS}
+            for i in ids:
+                for k in range(3): s = SETUPS[(i + k) % 3]; ms[s].append(serve(sock, s, "clean", i)["ms"])
+                send(sock, dict(op="drop")); recv(sock)
+            send(sock, dict(op="stop")); return save_timing(a, ms)
         for g in range(0, len(ids), a.group):
             for setup in SETUPS:
                 for kind in FAULTS:
@@ -129,6 +135,18 @@ def prefill_worker(a, port, prompts):
                     out.setdefault(f"{setup}/{kind}", []).extend({**r, "tokens": t} for r, t in zip(rows, texts))
             print(f"requests {g + len(rows)}/{len(ids)}", flush=True)
         send(sock, dict(op="stop")); report(a, out)
+
+
+def save_timing(a, ms):
+    base = ms["checksum"]; extra = {s: [x - y for x, y in zip(v, base)] for s, v in ms.items()}
+    q = lambda v: [round(x, 2) for x in statistics.quantiles(v, n=4)]
+    out = dict(model=a.model, prompt=a.prompt, requests=a.requests, compiled=a.compile, format=FMT, ms_quartiles={s: q(v) for s, v in ms.items()},
+               extra_ms_over_checksum_quartiles={s: q(v) for s, v in extra.items() if s != "checksum"},
+               extra_pct_over_checksum=round(100 * statistics.median(extra["kvwitness"]) / statistics.median(base), 2), ms=ms)
+    commit = ROOT / "COMMIT"; out["commit"] = commit.read_text().strip() if commit.exists() else None
+    d = ROOT / "results" / "demo"; d.mkdir(parents=True, exist_ok=True); hw = torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu"
+    (d / f"{a.model.split('/')[-1]}_{'mi300x' if 'MI300X' in hw else DEV}_timing_p{a.prompt}.json").write_text(json.dumps(out) + "\n", newline="\n")
+    print(json.dumps({k: v for k, v in out.items() if k != "ms"}), "\nTIMING_DONE", flush=True)
 
 
 def report(a, out):
@@ -190,6 +208,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen2.5-7B"); ap.add_argument("--prompt", type=int, default=1024); ap.add_argument("--new", type=int, default=64)
     ap.add_argument("--requests", type=int, default=200); ap.add_argument("--group", type=int, default=25); ap.add_argument("--compile", action="store_true")
+    ap.add_argument("--timing", action="store_true", help="fault-free timing only, alternating the set-ups")
     a = ap.parse_args()
     ids = AutoTokenizer.from_pretrained(a.model)((ROOT / "data" / "corpus.txt").read_text(encoding="utf-8", errors="ignore"), return_tensors="pt").input_ids[0]
     g = torch.Generator().manual_seed(0)
