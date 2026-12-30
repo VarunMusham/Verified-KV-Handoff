@@ -55,7 +55,7 @@ def score(values, tags, check, step=None):
 
     values [..., T, D]; tags [..., T, 2]; check [T, 2, D] for keys or [2, D] for values.
     step: rounding step of each stored value. Leave it out for BF16 entries.
-    Entries that contain NaN or Inf score infinity.
+    Entries that contain NaN, Inf or values too large to square score infinity.
     """
     v = values.float()
     base = bf16_step(v)                                                     # projection and RoPE rounding
@@ -69,4 +69,6 @@ def score(values, tags, check, step=None):
         got = torch.stack([(v * check[:, i]).sum(-1) for i in range(N_TAGS)], -1)
         noise = torch.stack([(var * check[:, i].square()).sum(-1) for i in range(N_TAGS)], -1)
     z = (got - tags).abs() / (noise / 12).sqrt().clamp_min(1e-30)
+    # A corrupted value above about 1e21 overflows the noise estimate. No real entry is that large, so fail it.
+    z = torch.where(noise.isfinite(), z, torch.inf)
     return torch.nan_to_num(z.amax(-1), nan=torch.inf, posinf=torch.inf)

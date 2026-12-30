@@ -47,3 +47,15 @@ def test_sign_flips_of_large_values_and_non_finite_values_are_caught(kv, name):
     assert (score(bad, d["tags"], d["check"]) > limit).all()
     bad = e.scatter(-1, i, torch.full_like(e.gather(-1, i), torch.nan))
     assert score(bad, d["tags"], d["check"]).isinf().all()
+
+
+@pytest.mark.parametrize("name", "KV")
+@pytest.mark.parametrize("size", [1e6, 1e15, 1e20, 1e30, 3e38])
+def test_huge_values_do_not_hide_themselves(kv, name, size):
+    """The noise estimate grows with the corrupted value and must not overflow into a passing score."""
+    d = kv[name]
+    bad = d["entry"].clone(); bad[..., 9] = size
+    assert (score(bad, d["tags"], d["check"]) > 20).all()
+    for fmt in FORMATS.values():
+        v, step = mx_decode(*mx_encode(bad, fmt), fmt)
+        assert (score(v, d["tags"], d["check"], step) > 6).all()
