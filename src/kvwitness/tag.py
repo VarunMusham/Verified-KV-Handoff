@@ -13,6 +13,7 @@ import torch
 from .formats import bf16_step
 
 N_TAGS = 2
+NOISE_FLOOR = 1e-20     # variance; keeps near-zero entries from dividing by an underflowed estimate
 
 
 def tag_vectors(dim, device=None):
@@ -68,7 +69,7 @@ def score(values, tags, check, step=None):
     else:
         got = torch.stack([(v * check[:, i]).sum(-1) for i in range(N_TAGS)], -1)
         noise = torch.stack([(var * check[:, i].square()).sum(-1) for i in range(N_TAGS)], -1)
-    z = (got - tags).abs() / (noise / 12).sqrt().clamp_min(1e-30)
+    z = (got - tags).abs() / (noise.clamp_min(NOISE_FLOOR) / 12).sqrt()
     # A corrupted value above about 1e21 overflows the noise estimate. No real entry is that large, so fail it.
     z = torch.where(noise.isfinite(), z, torch.inf)
     return torch.nan_to_num(z.amax(-1), nan=torch.inf, posinf=torch.inf)

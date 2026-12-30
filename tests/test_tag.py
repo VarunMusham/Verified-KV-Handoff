@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from kvwitness import rope_check_vectors, score
+from kvwitness import rope_check_vectors, score, tag_vectors
 from kvwitness.formats import FORMATS, flip_bf16, mx_decode, mx_encode
 
 
@@ -59,3 +59,14 @@ def test_huge_values_do_not_hide_themselves(kv, name, size):
     for fmt in FORMATS.values():
         v, step = mx_decode(*mx_encode(bad, fmt), fmt)
         assert (score(v, d["tags"], d["check"], step) > 6).all()
+
+
+@pytest.mark.parametrize("name", "KV")
+@pytest.mark.parametrize("size", [1e-10, 1e-21, 1e-30, 0.0])
+def test_tiny_clean_entries_do_not_raise_alarms(kv, name, size):
+    """Unused tokens can have entries near 1e-21, where squared rounding steps underflow to zero."""
+    d = kv[name]
+    tiny = (d["raw"].float() * size).to(torch.bfloat16)
+    u = tag_vectors(tiny.shape[-1])
+    exact = tiny.double() @ u.double().T
+    assert score(tiny, (exact * (1 + 1e-6)).float(), u).max() < 6
