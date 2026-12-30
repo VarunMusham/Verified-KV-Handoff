@@ -67,7 +67,7 @@ def main():
     out = dict(model=a.model, hardware=hw, torch=torch.__version__, compiled=a.compile, layerwise=a.layerwise, batch=a.batch, reps=a.reps,
                attention=c._attn_implementation, runs=[])
     for T in a.tokens:
-        ids = torch.randint(1000, 50000, (a.batch, T), device=dev)
+        ids = torch.randint(1000, c.vocab_size, (a.batch, T), device=dev)
         cos, sin = model.model.rotary_emb(torch.zeros(1, 1, device=dev), torch.arange(T, device=dev)[None])
         w = {"K": rope_check_vectors(cos[0], sin[0]), "V": u}
         def prefill(tagged):
