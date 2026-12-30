@@ -9,7 +9,8 @@ Work in progress for the 2027 OCP Future Technologies Symposium.
 | `src/kvwitness/` | Library: MX formats, arithmetic tags, seal and unseal |
 | `tests/` | Unit tests |
 | `experiments/gate/` | First experiment: does the tag catch harmful faults? Kept as it was run |
-| `experiments/overhead/` | Speed cost of each step |
+| `experiments/overhead/` | Speed cost of each step, and a vLLM prefill baseline |
+| `experiments/coverage/` | Which stage catches which fault, and false alarms on clean inputs |
 | `results/` | Measured results, by experiment, model and hardware |
 | `scripts/droplet/` | Set up, push to and pull from an MI300X droplet |
 | `docs/` | [Direction](docs/direction.md), [results log](docs/results-log.md), [related work](docs/related-work.md), [call for papers](docs/cfp.md) |
