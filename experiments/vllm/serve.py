@@ -23,7 +23,7 @@ def main():
     from vllm.config import KVTransferConfig
     tok = AutoTokenizer.from_pretrained(a.model); sets = json.loads((HERE.parents[1] / "data" / "prompts.json").read_text(encoding="utf-8")); texts = [t for group in zip(*sets.values()) for t in group]
     ids = tok("\n\n".join(texts[: 2 * (a.requests + a.burst + 8) * max(1, a.tokens // 1024)])).input_ids; prompts = [ids[i * a.tokens:(i + 1) * a.tokens] for i in range(a.requests + a.burst + 8)]; assert len(prompts[-1]) == a.tokens
-    log = a.out + ".steps"; Path(log).unlink(missing_ok=True); extra = dict(mode=a.mode, shared_storage_path=a.store, log=log, fault=a.fault, timing=a.timing)
+    log = a.out + ".steps"; Path(log).unlink(missing_ok=True); extra = dict(mode=a.mode, shared_storage_path=a.store, log=log, fault=a.fault, timing=a.timing, slots=a.requests + a.burst + 9, tokens=a.tokens)
     kv = None if a.plain else KVTransferConfig(kv_connector="KVWitnessConnector", kv_connector_module_path="kvwitness_connector", kv_role="kv_producer" if a.role == "prefill" else "kv_consumer", kv_load_failure_policy="recompute", kv_connector_extra_config=extra)
     llm = LLM(model=a.model, dtype="bfloat16", enforce_eager=True, async_scheduling=False, gpu_memory_utilization=a.memory, max_model_len=a.tokens + a.generate + 8, max_num_batched_tokens=max(16384, a.tokens + 64), max_num_seqs=16, enable_prefix_caching=False, disable_log_stats=True, kv_transfer_config=kv)
     ask = SamplingParams(max_tokens=a.generate, temperature=0, ignore_eos=True); times, texts = [], []

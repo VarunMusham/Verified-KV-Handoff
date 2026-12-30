@@ -8,8 +8,11 @@ MODES = "none", "checksum", "kvwitness", "layers"
 
 
 def paired(path, warm=8):
-    d = json.load(open(path)); order = [json.loads(l)["mode"] for l in open(path + ".steps") if '"event"' in l][warm:]; ms = d["ms"]; assert len(order) == len(ms), (len(order), len(ms))
-    groups = [ms[i:i + 4] for i in range(0, len(ms) - 3, 4)]; out = {}
+    d = json.load(open(path)); e = [json.loads(l) for l in open(path + ".steps") if '"event"' in l]; assert all(x["ok"] for x in e), f"clean data refused in {path}"
+    e = e[warm:]; ms = d["ms"]; assert len(e) == len(ms), (len(e), len(ms))
+    plan = lambda i: random.Random(i // 4 + warm // 4).sample(MODES, 4)[i % 4]          # the order the sender used; a receiver cannot tell "layers" from "kvwitness"
+    groups = [[ms[i + [plan(i + j) for j in range(4)].index(m)] for m in MODES] for i in range(0, len(ms) - 3, 4)]; out = {}
+    assert all(x["mode"] in (plan(i), {"layers": "kvwitness"}.get(plan(i))) for i, x in enumerate(e))
     for k in range(1, 4):
         x = [g[k] - g[0] for g in groups]; rng = random.Random(0); boot = sorted(st.median(rng.choices(x, k=len(x))) for _ in range(2000))
         out[MODES[k]] = round(st.median(x), 2), round(boot[50], 2), round(boot[1949], 2)
