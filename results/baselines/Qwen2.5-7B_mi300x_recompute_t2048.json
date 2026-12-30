@@ -1,0 +1,23 @@
+{
+ "commit": "441ad7fe14340353d1fca38ecd4c5ae72a28cd5e",
+ "model": "Qwen/Qwen2.5-7B",
+ "hardware": "AMD Instinct MI300X VF",
+ "tokens": 2048,
+ "reps": 20,
+ "clean_max_score": 2.85,
+ "clean_recompute_differs": false,
+ "median_ms": {
+  "tag": 1.924,
+  "recompute": 2.322
+ },
+ "range_ms": {
+  "tag": [
+   1.895,
+   2.116
+  ],
+  "recompute": [
+   2.274,
+   2.626
+  ]
+ }
+}
