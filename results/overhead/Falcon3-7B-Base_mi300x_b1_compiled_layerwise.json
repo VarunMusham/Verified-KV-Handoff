@@ -1,0 +1,73 @@
+{
+ "commit": "191efab10476a473c645d377d1cde5ebfc7bbd62",
+ "model": "tiiuae/Falcon3-7B-Base",
+ "hardware": "AMD Instinct MI300X VF",
+ "torch": "2.16.0+rocm10.2",
+ "compiled": true,
+ "layerwise": true,
+ "batch": 1,
+ "reps": 20,
+ "attention": "sdpa",
+ "source": "rebuilt from results/logs/final_20261230_1426.txt",
+ "runs": [
+  {
+   "tokens": 2048,
+   "kv_bytes": 234881024,
+   "median_ms": {
+    "prefill": 74.503,
+    "prefill_with_tags": 74.233,
+    "check_bf16": 2.905,
+    "encode_mxfp8": 0.872,
+    "check_conversion": 1.159,
+    "digest_mxfp8": 3.452,
+    "decode_mxfp8": 0.813,
+    "decode_and_check": 2.726
+   },
+   "range_ms": {
+    "prefill": [
+     73.639,
+     74.941
+    ],
+    "prefill_with_tags": [
+     73.326,
+     74.951
+    ],
+    "check_bf16": [
+     2.825,
+     3.059
+    ],
+    "encode_mxfp8": [
+     0.845,
+     1.009
+    ],
+    "check_conversion": [
+     1.131,
+     1.361
+    ],
+    "digest_mxfp8": [
+     3.388,
+     3.874
+    ],
+    "decode_mxfp8": [
+     0.731,
+     0.959
+    ],
+    "decode_and_check": [
+     2.673,
+     2.832
+    ]
+   },
+   "tag_ms": -0.105,
+   "check_bf16_gb_s": 80.8,
+   "sender_verification_ms": 3.959,
+   "sender_verification_pct_of_prefill": 5.31,
+   "receiver_verification_ms": 1.913,
+   "receiver_verification_pct_of_prefill": 2.57,
+   "bf16_check_only_pct_of_prefill": 3.76,
+   "max_clean_score": {
+    "BF16": 4.48,
+    "MXFP8": 7.74
+   }
+  }
+ ]
+}

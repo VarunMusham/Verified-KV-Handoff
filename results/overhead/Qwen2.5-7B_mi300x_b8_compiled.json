@@ -1,70 +1,72 @@
 {
+ "commit": "191efab10476a473c645d377d1cde5ebfc7bbd62",
  "model": "Qwen/Qwen2.5-7B",
  "hardware": "AMD Instinct MI300X VF",
  "torch": "2.16.0+rocm10.2",
  "compiled": true,
  "layerwise": false,
  "batch": 8,
- "reps": 10,
+ "reps": 20,
  "attention": "sdpa",
+ "source": "rebuilt from results/logs/final_20261230_1426.txt",
  "runs": [
   {
    "tokens": 2048,
    "kv_bytes": 939524096,
    "median_ms": {
-    "prefill": 475.634,
-    "prefill_with_tags": 479.17,
-    "check_bf16": 1.252,
-    "encode_mxfp8": 0.51,
-    "check_conversion": 0.602,
-    "digest_mxfp8": 1.531,
-    "decode_mxfp8": 0.477,
-    "decode_and_check": 2.612
+    "prefill": 471.961,
+    "prefill_with_tags": 476.037,
+    "check_bf16": 1.267,
+    "encode_mxfp8": 0.504,
+    "check_conversion": 0.596,
+    "digest_mxfp8": 1.54,
+    "decode_mxfp8": 0.473,
+    "decode_and_check": 2.614
    },
    "range_ms": {
     "prefill": [
-     471.922,
-     477.473
+     469.387,
+     474.29
     ],
     "prefill_with_tags": [
-     476.624,
-     481.243
+     473.031,
+     478.286
     ],
     "check_bf16": [
-     1.218,
-     1.274
+     1.204,
+     1.31
     ],
     "encode_mxfp8": [
-     0.496,
-     0.527
+     0.497,
+     0.522
     ],
     "check_conversion": [
-     0.586,
-     0.631
+     0.581,
+     0.619
     ],
     "digest_mxfp8": [
-     1.509,
-     1.563
+     1.51,
+     1.552
     ],
     "decode_mxfp8": [
-     0.474,
-     0.482
+     0.467,
+     0.492
     ],
     "decode_and_check": [
-     2.604,
-     2.638
+     2.594,
+     2.643
     ]
    },
-   "tag_ms": 4.198,
-   "check_bf16_gb_s": 750.2,
-   "sender_verification_ms": 6.052,
-   "sender_verification_pct_of_prefill": 1.27,
-   "receiver_verification_ms": 2.135,
+   "tag_ms": 3.851,
+   "check_bf16_gb_s": 741.5,
+   "sender_verification_ms": 5.714,
+   "sender_verification_pct_of_prefill": 1.21,
+   "receiver_verification_ms": 2.141,
    "receiver_verification_pct_of_prefill": 0.45,
-   "bf16_check_only_pct_of_prefill": 1.15,
+   "bf16_check_only_pct_of_prefill": 1.08,
    "max_clean_score": {
-    "BF16": 5.31,
-    "MXFP8": 7.28
+    "BF16": 4.92,
+    "MXFP8": 8.1
    }
   }
  ]

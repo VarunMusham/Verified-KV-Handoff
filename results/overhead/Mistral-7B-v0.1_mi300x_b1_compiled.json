@@ -1,0 +1,191 @@
+{
+ "commit": "191efab10476a473c645d377d1cde5ebfc7bbd62",
+ "model": "mistralai/Mistral-7B-v0.1",
+ "hardware": "AMD Instinct MI300X VF",
+ "torch": "2.16.0+rocm10.2",
+ "compiled": true,
+ "layerwise": false,
+ "batch": 1,
+ "reps": 20,
+ "attention": "sdpa",
+ "source": "rebuilt from results/logs/final_20261230_1426.txt",
+ "runs": [
+  {
+   "tokens": 512,
+   "kv_bytes": 67108864,
+   "median_ms": {
+    "prefill": 29.605,
+    "prefill_with_tags": 30.223,
+    "check_bf16": 0.337,
+    "encode_mxfp8": 0.089,
+    "check_conversion": 0.098,
+    "digest_mxfp8": 0.244,
+    "decode_mxfp8": 0.082,
+    "decode_and_check": 0.28
+   },
+   "range_ms": {
+    "prefill": [
+     29.146,
+     30.069
+    ],
+    "prefill_with_tags": [
+     29.722,
+     32.579
+    ],
+    "check_bf16": [
+     0.292,
+     0.373
+    ],
+    "encode_mxfp8": [
+     0.079,
+     0.111
+    ],
+    "check_conversion": [
+     0.095,
+     0.136
+    ],
+    "digest_mxfp8": [
+     0.234,
+     0.289
+    ],
+    "decode_mxfp8": [
+     0.077,
+     0.085
+    ],
+    "decode_and_check": [
+     0.264,
+     0.318
+    ]
+   },
+   "tag_ms": 0.628,
+   "check_bf16_gb_s": 198.9,
+   "sender_verification_ms": 1.063,
+   "sender_verification_pct_of_prefill": 3.59,
+   "receiver_verification_ms": 0.199,
+   "receiver_verification_pct_of_prefill": 0.67,
+   "bf16_check_only_pct_of_prefill": 3.26,
+   "max_clean_score": {
+    "BF16": 5.05,
+    "MXFP8": 6.61
+   }
+  },
+  {
+   "tokens": 2048,
+   "kv_bytes": 268435456,
+   "median_ms": {
+    "prefill": 79.063,
+    "prefill_with_tags": 80.517,
+    "check_bf16": 0.562,
+    "encode_mxfp8": 0.185,
+    "check_conversion": 0.248,
+    "digest_mxfp8": 0.47,
+    "decode_mxfp8": 0.17,
+    "decode_and_check": 0.865
+   },
+   "range_ms": {
+    "prefill": [
+     78.6,
+     81.177
+    ],
+    "prefill_with_tags": [
+     79.093,
+     81.075
+    ],
+    "check_bf16": [
+     0.52,
+     0.622
+    ],
+    "encode_mxfp8": [
+     0.18,
+     0.197
+    ],
+    "check_conversion": [
+     0.241,
+     0.257
+    ],
+    "digest_mxfp8": [
+     0.43,
+     0.529
+    ],
+    "decode_mxfp8": [
+     0.164,
+     0.252
+    ],
+    "decode_and_check": [
+     0.834,
+     0.888
+    ]
+   },
+   "tag_ms": 1.307,
+   "check_bf16_gb_s": 477.5,
+   "sender_verification_ms": 2.116,
+   "sender_verification_pct_of_prefill": 2.68,
+   "receiver_verification_ms": 0.695,
+   "receiver_verification_pct_of_prefill": 0.88,
+   "bf16_check_only_pct_of_prefill": 2.36,
+   "max_clean_score": {
+    "BF16": 5.72,
+    "MXFP8": 7.13
+   }
+  },
+  {
+   "tokens": 4000,
+   "kv_bytes": 524288000,
+   "median_ms": {
+    "prefill": 150.117,
+    "prefill_with_tags": 152.276,
+    "check_bf16": 1.022,
+    "encode_mxfp8": 0.302,
+    "check_conversion": 0.409,
+    "digest_mxfp8": 0.807,
+    "decode_mxfp8": 0.281,
+    "decode_and_check": 1.562
+   },
+   "range_ms": {
+    "prefill": [
+     149.156,
+     151.831
+    ],
+    "prefill_with_tags": [
+     151.167,
+     153.693
+    ],
+    "check_bf16": [
+     0.958,
+     1.083
+    ],
+    "encode_mxfp8": [
+     0.294,
+     0.326
+    ],
+    "check_conversion": [
+     0.401,
+     0.436
+    ],
+    "digest_mxfp8": [
+     0.798,
+     0.863
+    ],
+    "decode_mxfp8": [
+     0.276,
+     0.3
+    ],
+    "decode_and_check": [
+     1.543,
+     1.578
+    ]
+   },
+   "tag_ms": 2.031,
+   "check_bf16_gb_s": 512.8,
+   "sender_verification_ms": 3.462,
+   "sender_verification_pct_of_prefill": 2.31,
+   "receiver_verification_ms": 1.281,
+   "receiver_verification_pct_of_prefill": 0.85,
+   "bf16_check_only_pct_of_prefill": 2.03,
+   "max_clean_score": {
+    "BF16": 6.1,
+    "MXFP8": 8.23
+   }
+  }
+ ]
+}
