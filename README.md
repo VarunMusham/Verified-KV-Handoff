@@ -1,0 +1,31 @@
+# Verified KV Handoff
+
+Integrity checking for the LLM KV cache, from computation through format conversion and transfer to decoding.
+Work in progress for the 2027 OCP Future Technologies Symposium.
+
+## Layout
+| Path | Contents |
+|---|---|
+| `src/kvhandoff/` | Library: MX formats, arithmetic tags, seal and unseal |
+| `tests/` | Unit tests |
+| `experiments/gate/` | First experiment: does the tag catch harmful faults? Kept as it was run |
+| `experiments/overhead/` | Speed cost of each step |
+| `results/` | Measured results, by experiment, model and hardware |
+| `scripts/droplet/` | Set up, push to and pull from an MI300X droplet |
+| `docs/` | [Direction](docs/direction.md), [results log](docs/results-log.md), [related work](docs/related-work.md), [call for papers](docs/cfp.md) |
+
+## Use
+```bash
+pip install -e ".[experiments,test]"
+pytest
+```
+
+On a droplet:
+```bash
+ssh root@<ip> 'bash -s' -- Qwen/Qwen2.5-7B < scripts/droplet/setup.sh
+scripts/droplet/push.sh root@<ip>
+ssh root@<ip> '. /root/kvhandoff/scripts/droplet/env.sh && python experiments/overhead/overhead.py'
+scripts/droplet/pull.sh root@<ip>
+```
+
+All faults are injected in software. Nothing here measures how often real hardware fails.
