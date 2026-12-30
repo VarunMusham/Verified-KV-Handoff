@@ -1,11 +1,10 @@
 """Does the tag beat a trivial range check on the same faults? Re-creates the harm trials (same seed) and
 adds two baselines that need no tag: max |value| and entry norm against the clean calibration maximum
 per layer and K/V (with the same 10% margin)."""
-import importlib.util, json, sys
-from pathlib import Path
+import json
 import torch
-sp = importlib.util.spec_from_file_location("g", Path(__file__).with_name("01_local_gate.py"))
-m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+import gate as m
+
 out = {}
 for fmt in m.NBITS:
     g = m.Gate(fmt); h = torch.load(m.OUT / f"harm_{fmt}.pt", map_location=m.DEV); n = len(h["bit"])

@@ -13,7 +13,7 @@ Detectors compared
 On a GPU the whole capture pass runs in native BF16. On a CPU only the K/V projections are BF16 (rounded
 from FP32 accumulation) and the rest runs in FP32. The output-damage pass always runs in FP32.
 Faults are injected single-bit flips, not a model of real silicon fault rates.
-Usage: capture <text files...> | detect <fmt> | harm <fmt>
+Usage: python gate.py capture <text files...> | detect <fmt> | harm <fmt>
 """
 import json, os, sys, time
 from pathlib import Path
@@ -25,7 +25,8 @@ MODEL, PROMPT, CONT = os.environ.get("MODEL", "Qwen/Qwen2.5-0.5B"), 256, 24
 N_CAL, N_TEST, N_DET, KL_HARM = 16, 16, 40000, 0.01
 N_HARM, BATCH = int(os.environ.get("N_HARM", 480)), int(os.environ.get("BATCH", 16))
 NEED = PROMPT + CONT
-OUT = Path(__file__).with_name("results") / f"{MODEL.split('/')[-1]}_{DEV}"; OUT.mkdir(parents=True, exist_ok=True)
+HW = "cpu" if DEV == "cpu" else "mi300x" if "MI300X" in torch.cuda.get_device_name(0) else "cuda"
+OUT = Path(__file__).resolve().parents[2] / "results" / "gate" / f"{MODEL.split('/')[-1]}_{HW}"; OUT.mkdir(parents=True, exist_ok=True)
 CAP = OUT / "capture.pt"
 DET = ("norm1", "step1", "step2")
 

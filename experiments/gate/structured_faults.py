@@ -3,12 +3,11 @@ Patterns follow the qualitative findings of arXiv 2605.04213 (nullification, mul
 low-order bits, periodic lanes); exact rates and spans here are our assumptions. 'stale' is another request's
 data in the same slot, as in the KV overwrite race fixed in SGLang PR 46373.
 An event is caught if any of its 32 entries is flagged. Limits come from clean calibration data only."""
-import importlib.util, json, sys, time
-from pathlib import Path
+import json
 import torch
-sp = importlib.util.spec_from_file_location("g", Path(__file__).with_name("01_local_gate.py"))
-m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
 from transformers import AutoModelForCausalLM, DynamicCache
+import gate as m
+
 N, SPAN, B = 620, 32, 62
 PAT = ("zero_lane", "zero_block", "multibit_lane", "one_bit", "stale")
 model = AutoModelForCausalLM.from_pretrained(m.MODEL, dtype=torch.float32).to(m.DEV).eval()
