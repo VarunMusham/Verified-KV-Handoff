@@ -8,7 +8,7 @@ cov() { echo "== $(date -u +%T) $*"; timeout -k 10 1500 python -u experiments/co
   echo "commit $(cat COMMIT)"
   cov $Q --trials 2000 --batch 64 --format MXFP6
   cov $Q --trials 2000 --batch 64 --format MXFP4
-  cov $Q --trials 2000 --batch 32 --prompt 2048
+  cov $Q --trials 2000 --batch 32 --prompt 2048 --seqs 16                   # the text holds 33 prompts this long
   for m in $Q $M $F; do cov $m --trials 15000 --batch 64 --stage compute --seed 1; done
   echo "MORE_DONE $(date -u +%T)"
 } 2>&1 | tee results/logs/more_$(date -u +%Y%m%d_%H%M).txt
