@@ -138,7 +138,8 @@ def main():
         bad, st = mx_decode(*enc, F); g = tags[at]; cw = w[X(j), t]          # [N, SPAN, 2, D]
         flat = lambda x: x.flatten(0, 1)
         sc = lambda v, step=None: score(flat(v)[None], flat(g)[None], flat(cw), None if step is None else flat(step)[None])[0].view(N, SPAN)
-        det = dict(tag_bf16=(sc(e) > lb).any(1), conversion=(~conversion_ok(e, *enc, F)).flatten(1).any(1))
+        peak = sc(e).amax(1)                                               # each trial's highest BF16 score
+        det = dict(tag_bf16=peak > lb, conversion=(~conversion_ok(e, *enc, F)).flatten(1).any(1))
         det["handoff"] = det["tag_bf16"] | det["conversion"]; det["receiver_tag"] = (sc(bad, st) > lm).any(1)
         det["range"] = (~(bad.abs().amax(-1) <= lr[l, j][:, None])).any(1)
         live = ~(bad == clean[at]).all(-1).all(-1); kl = torch.zeros(N); top = torch.zeros(N, dtype=torch.bool); ctl = 0.0
@@ -153,7 +154,10 @@ def main():
         r = dict(stage="compute" if pat in COMPUTE else "convert", live=int(live.sum()), harmful=int(bad_out.sum()),
                  harmful_caught=frac(bad_out), harmless_flagged=frac(live & ~bad_out),
                  harmful_missed_by_handoff=int((bad_out & ~det["handoff"]).sum()), control_max_kl=ctl, seconds=round(time.time() - t0))
-        out["faults"][pat] = r; print(pat, json.dumps(r), flush=True); path.write_text(json.dumps(out, indent=1) + "\n", newline="\n")
+        out["faults"][pat] = r; print(pat, json.dumps(r), flush=True)
+        if pat in COMPUTE:                                                  # for detection at any other limit
+            r["harmful_scores"] = [[round(x, 2) if x < 1e6 else 1e6, round(y, 5)] for x, y in zip(peak[bad_out].tolist(), kl[bad_out].tolist())]
+        path.write_text(json.dumps(out, indent=1) + "\n", newline="\n")
     print("COVERAGE_DONE")
 
 
