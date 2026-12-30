@@ -5,7 +5,7 @@ Every head and token of the K and V cache is scored in BF16 and again after the 
 
 Usage: python clean.py --model M [--tokens 1024 4000 8000] [--batch 8]
 """
-import argparse, json, sys, time
+import argparse, json, os, sys, time
 from pathlib import Path
 
 import torch
@@ -22,6 +22,7 @@ a = ap.parse_args(); DEV, GROUP, BINS = "cuda" if torch.cuda.is_available() else
 
 @torch.no_grad()
 def main():
+    if DEV == "cuda": torch.cuda.set_per_process_memory_fraction(float(os.environ.get("GPU_SHARE", 1)))
     tok = AutoTokenizer.from_pretrained(a.model); model = AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.bfloat16).to(DEV).eval(); c = model.config
     L, H = c.num_hidden_layers, c.num_key_value_heads; D = getattr(c, "head_dim", None) or c.hidden_size // c.num_attention_heads
     normed = hasattr(model.model.layers[0].self_attn, "k_norm"); rounds = 4 if normed else 2, 2; tags, hist, top = {}, {}, {}

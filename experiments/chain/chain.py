@@ -19,7 +19,7 @@ prefilled in five other batch sizes. The rule, fixed before the first run: a fau
 
 Usage: python chain.py --model M [--prompts 100] [--groups 6]   (after data/build_prompts.py)
 """
-import argparse, json, random, sys, time
+import argparse, json, os, random, sys, time
 from pathlib import Path
 
 import torch
@@ -55,6 +55,7 @@ def prompts():
 
 @torch.no_grad()
 def main():
+    if DEV == "cuda": torch.cuda.set_per_process_memory_fraction(float(os.environ.get("GPU_SHARE", 1)))
     model = AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.bfloat16).to(DEV).eval(); c = model.config
     L, H = c.num_hidden_layers, c.num_key_value_heads; D = getattr(c, "head_dim", None) or c.hidden_size // c.num_attention_heads
     cos, sin = model.model.rotary_emb(torch.zeros(1, 1, device=DEV), torch.arange(P, device=DEV)[None]); check = (rope_check_vectors(cos[0], sin[0]), tag_vectors(D, DEV))
