@@ -21,4 +21,10 @@ claim in the paper until it has been read.
 **Position after this reading:** checksums on projections are established and must not be claimed as new. The open space is
 one check that follows a KV entry through position encoding, format conversion and handoff.
 
-**To read next:** the full SGLang and vLLM changes, then everything marked P from start to finish.
+**Read in the vLLM and SGLang changes (descriptions and parts of the code):**
+- vLLM PR 72296: additive 64-bit sums, started by the scheduler *after prefill finishes* and compared on the decoder. Works across tensor-parallel sizes, block sizes and layouts. On a mismatch it can fail or recompute, so **recovery by recomputing is not new** either.
+- SGLang PR 39500: Adler-32, off by default, aborts the request on a mismatch.
+- SGLang PR 46423: when the two sides differ in number format or layout, it logs a warning and accepts the data *unverified*.
+- Neither checks how the entries were computed, or a format conversion. Our digest does the same job as theirs and could be replaced by it.
+
+**To read next:** everything marked P, from start to finish.
