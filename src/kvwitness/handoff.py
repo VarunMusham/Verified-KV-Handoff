@@ -1,10 +1,11 @@
-"""Verified KV handoff: check in BF16, convert, check the conversion, then seal the exact bytes.
+"""Verified handoff of KV cache entries: check, convert, compare, seal, and check again on arrival.
 
-    sender    BF16 entry --tag check--> convert to MX --compare with original--> digest of the bytes --> record
-    receiver  digest of the bytes --> convert for local use --tag check--> cache
-
-The sender still holds the original, so it can check its own conversion exactly. The receiver does not, so
-it relies on the tag. The digest covers storage and transfer, where no byte may change.
+The record that travels with an entry holds the tags, one byte of expected noise per head and token, and two digests:
+    digest        over the payload bytes, for the network step
+    value_digest  over the BF16 values that the payload must decode to, for the receiver's own conversion
+The receiver checks the value digest first, because it covers both steps. Only after a mismatch does it look at the payload
+digest, to name the step to repeat. Digests belong to one encoding. The tags belong to the values, so they stay valid when an
+entry is stored in yet another format, where no digest of the sender can follow.
 """
 import hashlib
 from dataclasses import dataclass
@@ -12,14 +13,16 @@ from dataclasses import dataclass
 import torch
 
 from .formats import FORMATS, conversion_ok, mx_decode, mx_encode
-from .tag import score
+from .tag import noise_code, score
 
-VERSION = 1
+VERSION = 2
 
 
-class IntegrityError(RuntimeError):
+class IntegrityError(Exception):
+    """A check failed. stage names the step to repeat, count the number of bad entries or blocks."""
+
     def __init__(self, stage, count):
-        super().__init__(f"KV integrity check failed at {stage}: {count} bad entries")
+        super().__init__(f"{stage}: {count} failed")
         self.stage, self.count = stage, count
 
 
@@ -30,14 +33,31 @@ class Record:
     fmt: str
     shape: tuple
     tags: torch.Tensor
+    noise: torch.Tensor                                                     # uint8 [..., T], see tag.noise_code
     digest: int
+    value_digest: int
     identity: str = ""                                                      # what the entry is: model, request, layer, token range
 
 
-def digest_tensor(*tensors):
-    """Position-weighted 64-bit sum as an int64 scalar tensor, without waiting for the GPU.
+def _s64(x):
+    return x - 2**64 if x >= 2**63 else x
 
-    Odd weights guarantee that any single changed 8-byte word is detected.
+
+GOLDEN, C1, C2 = _s64(0x9E3779B97F4A7C15), _s64(0xBF58476D1CE4E5B9), _s64(0x94D049BB133111EB)
+
+
+def _mix(w):
+    """The splitmix64 finaliser: a bijection in which every input bit affects every output bit."""
+    w = (w ^ ((w >> 30) & 0x3FFFFFFFF)) * C1
+    w = (w ^ ((w >> 27) & 0x1FFFFFFFFF)) * C2
+    return w ^ ((w >> 31) & 0x1FFFFFFFF)
+
+
+def digest_tensor(*tensors):
+    """64-bit digest as an int64 scalar tensor, without waiting for the GPU.
+
+    Every 8-byte word is mixed together with its position, then all are added modulo 2**64. A change of one word is always
+    detected. Changes of several words cancel with a chance of about 2**-64. Not cryptographic.
     """
     total, start = 0, 0
     for t in tensors:
@@ -46,8 +66,8 @@ def digest_tensor(*tensors):
         if pad:
             b = torch.nn.functional.pad(b, (0, pad))
         w = b.view(torch.int64)
-        i = torch.arange(start, start + w.numel(), device=w.device)
-        total = total + (w * (2 * i + 1)).sum()                             # wraps modulo 2**64
+        i = torch.arange(start + 1, start + 1 + w.numel(), device=w.device)
+        total = total + _mix(w + i * GOLDEN).sum()                          # wraps modulo 2**64
         start += w.numel()
     return total
 
@@ -72,29 +92,36 @@ def seal(entry, tags, check, limits, fmt="MXFP8", identity=""):
     """BF16 entry [..., T, D] -> (payload tensors, Record). limits maps format name to the largest allowed score."""
     _require("compute", score(entry, tags, check), limits["BF16"])
     if fmt == "BF16":
-        payload = (entry,)
+        payload, values, step = (entry,), entry, None
     else:
         payload = mx_encode(entry, FORMATS[fmt])
         bad = int((~conversion_ok(entry, *payload, FORMATS[fmt])).any(-1).sum())
         if bad:
             raise IntegrityError("convert", bad)
-    return payload, Record(VERSION, fmt, tuple(entry.shape), tags, _seal_digest(VERSION, fmt, entry.shape, identity, *payload, tags), identity)
+        values, step = mx_decode(*payload, FORMATS[fmt])
+        values = values.to(torch.bfloat16)
+    noise = noise_code(entry, check, step)
+    head = VERSION, fmt, tuple(entry.shape), identity
+    return payload, Record(VERSION, fmt, tuple(entry.shape), tags, noise, _seal_digest(*head, *payload, tags, noise), _seal_digest(*head, values, tags, noise), identity)
 
 
 def unseal(payload, record, check, limits, identity=None):
     """Verify a received payload and return the entry in BF16. identity: what the receiver asked for, if it wants that checked."""
     if record.version != VERSION:
         raise ValueError(f"unsupported record version {record.version}")
-    if _seal_digest(record.version, record.fmt, record.shape, record.identity, *payload, record.tags) != record.digest:
-        raise IntegrityError("transfer", 1)
+    head = record.version, record.fmt, record.shape, record.identity
+    if record.fmt == "BF16":
+        entry = payload[0]
+    elif record.fmt in FORMATS:
+        entry = mx_decode(*payload, FORMATS[record.fmt])[0].to(torch.bfloat16)
+    else:
+        raise ValueError(f"unknown format {record.fmt}")
+    if _seal_digest(*head, entry, record.tags, record.noise) != record.value_digest:
+        intact = _seal_digest(*head, *payload, record.tags, record.noise) == record.digest
+        raise IntegrityError("decode" if intact else "transfer", 1)
     if identity is not None and identity != record.identity:
         raise IntegrityError("identity", 1)
-    if record.fmt == "BF16":
-        entry, step = payload[0], None
-    else:
-        entry, step = mx_decode(*payload, FORMATS[record.fmt])
-        entry = entry.to(torch.bfloat16)
     if tuple(entry.shape) != record.shape:
         raise IntegrityError("layout", 1)
-    _require("receive", score(entry, record.tags, check, step), limits[record.fmt])
+    _require("receive", score(entry, record.tags, check, noise=record.noise), limits[record.fmt])
     return entry

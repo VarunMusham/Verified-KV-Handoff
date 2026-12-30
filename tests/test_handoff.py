@@ -1,7 +1,8 @@
 import pytest
 import torch
 
-from kvwitness import IntegrityError, digest, handoff, seal, unseal
+from kvwitness import FORMATS, IntegrityError, TagMaker, digest, handoff, mx_decode, mx_encode, normalise, seal, tag_vectors, unseal
+from kvwitness.tag import apply_rope, noise_code, score
 
 LIMITS = {"BF16": 6.0, "MXFP8": 12.0}
 
@@ -79,3 +80,60 @@ def test_header_is_covered_by_the_digest(kv, field, value):
     with pytest.raises(IntegrityError) as e:
         unseal(payload, rec, d["check"], LIMITS)
     assert e.value.stage == "transfer"
+
+
+@pytest.mark.parametrize("bit", [0, 31, 48, 62, 63])
+def test_digest_sees_the_same_bit_flipped_in_two_words(bit):
+    torch.manual_seed(bit)
+    flip = torch.tensor(-2**63 if bit == 63 else 1 << bit)
+    for _ in range(200):
+        w = torch.randint(-2**62, 2**62, (512,)); x = w.clone(); i, j = torch.randperm(512)[:2]
+        x[i] ^= flip; x[j] ^= flip
+        assert digest(x) != digest(w)
+
+
+@pytest.mark.parametrize("bit", range(8))
+@pytest.mark.parametrize("fmt", ["MXFP8", "MXFP4"])
+def test_receiver_conversion_fault_is_named(kv, monkeypatch, fmt, bit):
+    d, real = kv["K"], handoff.mx_decode
+    limits = LIMITS | {"MXFP4": 12.0}
+    payload, rec = seal(d["entry"], d["tags"], d["check"], limits, fmt)
+    def broken(codes, scales, f):
+        s = scales.clone(); s[1, 3, 0] ^= 1 << bit
+        return real(codes, s, f)
+    monkeypatch.setattr(handoff, "mx_decode", broken)
+    with pytest.raises(IntegrityError) as e:
+        unseal(payload, rec, d["check"], limits)
+    assert e.value.stage == "decode"
+
+
+@pytest.mark.parametrize("fmt", ["MXFP8", "MXFP6", "MXFP4"])
+def test_sealed_noise_exposes_wrong_scales(kv, fmt):
+    """A receiver that estimates the noise from the data under test is fooled, because a wrong scale inflates the estimate too."""
+    d = kv["V"]; f = FORMATS[fmt]; codes, scales = mx_encode(d["entry"], f); step = mx_decode(codes, scales, f)[1]
+    noise = noise_code(d["entry"], d["check"], step)
+    assert score(mx_decode(codes, scales, f)[0], d["tags"], d["check"], noise=noise).max() < 12
+    s = scales.clone(); s[..., 0] += 5                                      # one block 32 times too large
+    v, wrong_step = mx_decode(codes, s, f)
+    sealed = (score(v, d["tags"], d["check"], noise=noise) > 12).float().mean(); own = (score(v, d["tags"], d["check"], wrong_step) > 12).float().mean()
+    assert sealed > 0.98 and sealed > own + 0.2
+
+
+@pytest.mark.parametrize("fmt", ["BF16", "MXFP8", "MXFP6", "MXFP4"])
+def test_noise_byte_never_raises_the_score(kv, fmt):
+    d = kv["K"]; step = None; v = d["entry"].float()
+    if fmt != "BF16": v, step = mx_decode(*mx_encode(d["entry"], FORMATS[fmt]), FORMATS[fmt])
+    own, sealed = score(v, d["tags"], d["check"], step), score(v, d["tags"], d["check"], noise=noise_code(d["entry"], d["check"], step))
+    assert (sealed <= own * 1.02).all() and (sealed >= own * 0.6).all()
+
+
+def test_tag_follows_a_key_norm(kv):
+    """Qwen3 applies RMSNorm to each head's keys between the projection and RoPE."""
+    torch.manual_seed(1); H, D, hidden, T = 4, 128, 256, 64
+    w = (torch.randn(H * D, hidden) / hidden**0.5).to(torch.bfloat16); x = torch.randn(T, hidden).to(torch.bfloat16); gain = (1 + torch.rand(D)).to(torch.bfloat16)
+    raw = (x.float() @ w.float().T).to(torch.bfloat16).view(T, H, D).transpose(0, 1)
+    def norm(y): return (gain.float() * y.float() * torch.rsqrt(y.float().square().mean(-1, keepdim=True) + 1e-6)).to(torch.bfloat16)
+    tags = normalise(TagMaker(w, None, H, gain)(x), raw, 1e-6); u = tag_vectors(D)
+    assert score(norm(raw), tags, u).max() < 8
+    bad = raw.clone(); bad[1, 5, :32] = 0
+    assert score(norm(bad), normalise(TagMaker(w, None, H, gain)(x), bad, 1e-6), u)[1, 5] > 8
