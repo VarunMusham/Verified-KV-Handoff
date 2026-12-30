@@ -32,8 +32,11 @@ class Record:
     digest: int
 
 
-def digest(*tensors):
-    """Position-weighted 64-bit sum. Odd weights guarantee that any single changed 8-byte word is detected."""
+def digest_tensor(*tensors):
+    """Position-weighted 64-bit sum as an int64 scalar tensor, without waiting for the GPU.
+
+    Odd weights guarantee that any single changed 8-byte word is detected.
+    """
     total, start = 0, 0
     for t in tensors:
         b = t.contiguous().view(torch.uint8).flatten()
@@ -42,9 +45,13 @@ def digest(*tensors):
             b = torch.nn.functional.pad(b, (0, pad))
         w = b.view(torch.int64)
         i = torch.arange(start, start + w.numel(), device=w.device)
-        total += int((w * (2 * i + 1)).sum())                               # wraps modulo 2**64
+        total = total + (w * (2 * i + 1)).sum()                             # wraps modulo 2**64
         start += w.numel()
-    return total % 2**64
+    return total
+
+
+def digest(*tensors):
+    return int(digest_tensor(*tensors)) % 2**64
 
 
 def _require(stage, scores, limit):
