@@ -14,6 +14,8 @@ claim in the paper until it has been read.
 | Error propagation, arXiv 2606.02430 (ICS '26) | Fault study and selective protection for inference | Fault study; compare in the fallback | S |
 | MX resilience, arXiv 2612.32523 | Fault study of six MX formats | Study of formats, not a protection scheme | S |
 | GPU error patterns, arXiv 2605.04213 | Gate-level fault patterns on a production-class GPU | Source of our structured fault shapes | P |
+| KV provenance, arXiv 2609.38706 | Binds reused KV state to details such as adapter, precision and weight version | May overlap with our record format; to be checked | S |
+| VeriAttn, arXiv 2606.16352 | A trusted processor verifies GPU attention for remote serving | Security goal, and it checks attention; overlap to be checked | S |
 | V-ABFT, arXiv 2602.08043 | Adaptive thresholds for low-precision checksums | Possible stronger baseline for the BF16 check | S |
 
-**To read first:** FT-Transformer, V-ABFT and the full SGLang and vLLM changes. These are the likeliest to overlap.
+**To read first:** KV provenance, VeriAttn, FT-Transformer, V-ABFT and the full SGLang and vLLM changes. These are the likeliest to overlap.
