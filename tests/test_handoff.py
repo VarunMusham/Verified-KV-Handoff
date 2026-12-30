@@ -134,6 +134,6 @@ def test_tag_follows_a_key_norm(kv):
     raw = (x.float() @ w.float().T).to(torch.bfloat16).view(T, H, D).transpose(0, 1)
     def norm(y): return (gain.float() * y.float() * torch.rsqrt(y.float().square().mean(-1, keepdim=True) + 1e-6)).to(torch.bfloat16)
     tags = normalise(TagMaker(w, None, H, gain)(x), raw, 1e-6); u = tag_vectors(D)
-    assert score(norm(raw), tags, u).max() < 8
+    assert score(norm(raw), tags, u, roundings=4).max() < 8
     bad = raw.clone(); bad[1, 5, :32] = 0
-    assert score(norm(bad), normalise(TagMaker(w, None, H, gain)(x), bad, 1e-6), u)[1, 5] > 8
+    assert score(norm(bad), normalise(TagMaker(w, None, H, gain)(x), bad, 1e-6), u, roundings=4)[1, 5] > 8

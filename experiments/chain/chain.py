@@ -40,6 +40,7 @@ LAST = VALUES[:1] + VALUES[2:] + ("scale_bit",)
 ROWS = [(s, k) for s in ("upstream", "project", "project_tag", "rope", "store") for k in VALUES if (s, k) != ("project_tag", "stale")]
 ROWS += [("encode", k) for k in CONVERT + ("scale_bit",)] + [("decode", k) for k in LAST] + [("ulp", "ulp")] * 6
 R = len(ROWS)
+COMMIT = (ROOT / "COMMIT").read_text().strip() if (ROOT / "COMMIT").exists() else None
 
 
 def prompts():
@@ -57,6 +58,7 @@ def main():
     model = AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.bfloat16).to(DEV).eval(); c = model.config
     L, H = c.num_hidden_layers, c.num_key_value_heads; D = getattr(c, "head_dim", None) or c.hidden_size // c.num_attention_heads
     cos, sin = model.model.rotary_emb(torch.zeros(1, 1, device=DEV), torch.arange(P, device=DEV)[None]); check = (rope_check_vectors(cos[0], sin[0]), tag_vectors(D, DEV))
+    rounds = 4 if hasattr(model.model.layers[0].self_attn, "k_norm") else 2, 2
     now = dict(plan={}, watch=False, layer=0, keep=None); others = []
 
     def hit(out, key, tags=None):
@@ -160,14 +162,14 @@ def main():
                         else: corrupt_conversion(x, y, f)
                 compared |= (~conversion_ok(kv[j], codes, scales, F)).any(-1).any(-1).any(-1).any(0)
                 v, step = mx_decode(codes, scales, F); v = v.to(torch.bfloat16); g_ = torch.stack([now["tags"][l, j] for l in range(L)])
-                sealed = noise_code(kv[j], check[j], step)
+                sealed = noise_code(kv[j], check[j], step, rounds[j])
                 for site, r, l, jj, h, w, f in late:
                     if site == "decode" and jj == j:
                         if f["values"] == "scale_bit":
                             y = scales[l, r, h, w].clone(); y[:, f["block"]] ^= 1 << f["code_bit"]; v[l, r, h, w] = mx_decode(codes[l, r, h, w], y, F)[0].to(torch.bfloat16)
                         else: v[l, r, h, w] = corrupt_values(v[l, r, h, w], got_clean(old["kv"][j][l, h, w]), f)
                 for l in range(L):
-                    tag = torch.maximum(tag, score(kv[j][l], g_[l], check[j]).amax((1, 2))); rx = torch.maximum(rx, score(v[l], g_[l], check[j], noise=sealed[l]).amax((1, 2)))
+                    tag = torch.maximum(tag, score(kv[j][l], g_[l], check[j], roundings=rounds[j]).amax((1, 2))); rx = torch.maximum(rx, score(v[l], g_[l], check[j], noise=sealed[l]).amax((1, 2)))
                 got.append(v)
             cheap = simple(kv); kl, top = moved(ref, logp(got, ids)); value = lambda x: [round(min(y, 1e9), 3) for y in x.tolist()]
             for i, k, t1, *e in zip(info, kl, top, value(now["upstream"]), value(now["abft"]), value(tag), compared.tolist(), value(rx), cheap):
@@ -183,8 +185,8 @@ got_clean = lambda x: mx_decode(*mx_encode(x, F), F)[0].to(torch.bfloat16)
 
 
 def save(rows, clean_rows):
-    commit = ROOT / "COMMIT"; d = ROOT / "results" / "chain"; d.mkdir(parents=True, exist_ok=True); keys = list(rows[0]) if rows else []
-    out = dict(commit=commit.read_text().strip() if commit.exists() else None, model=a.model, format=a.format, prompt=P, continuation=a.cont, seed=a.seed, rows_per_batch=R, reruns=RERUNS,
+    d = ROOT / "results" / "chain"; d.mkdir(parents=True, exist_ok=True); keys = list(rows[0]) if rows else []
+    out = dict(commit=COMMIT, model=a.model, format=a.format, prompt=P, continuation=a.cont, seed=a.seed, rows_per_batch=R, reruns=RERUNS,
                hardware=torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu", clean=clean_rows, columns=keys, rows=[[r[k] for k in keys] for r in rows])
     (d / f"{a.model.split('/')[-1]}_{'mi300x' if DEV == 'cuda' else 'cpu'}_{a.format}_p{P}{f'_seed{a.seed}' if a.seed else ''}.json").write_text(json.dumps(out) + "\n", newline="\n")
 

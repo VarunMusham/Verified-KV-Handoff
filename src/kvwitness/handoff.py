@@ -88,9 +88,12 @@ def _require(stage, scores, limit):
         raise IntegrityError(stage, bad)
 
 
-def seal(entry, tags, check, limits, fmt="MXFP8", identity=""):
-    """BF16 entry [..., T, D] -> (payload tensors, Record). limits maps format name to the largest allowed score."""
-    _require("compute", score(entry, tags, check), limits["BF16"])
+def seal(entry, tags, check, limits, fmt="MXFP8", identity="", roundings=2):
+    """BF16 entry [..., T, D] -> (payload tensors, Record). limits maps format name to the largest allowed score.
+
+    roundings: 4 for keys that pass a norm, see tag._variance.
+    """
+    _require("compute", score(entry, tags, check, roundings=roundings), limits["BF16"])
     if fmt == "BF16":
         payload, values, step = (entry,), entry, None
     else:
@@ -100,7 +103,7 @@ def seal(entry, tags, check, limits, fmt="MXFP8", identity=""):
             raise IntegrityError("convert", bad)
         values, step = mx_decode(*payload, FORMATS[fmt])
         values = values.to(torch.bfloat16)
-    noise = noise_code(entry, check, step)
+    noise = noise_code(entry, check, step, roundings)
     head = VERSION, fmt, tuple(entry.shape), identity
     return payload, Record(VERSION, fmt, tuple(entry.shape), tags, noise, _seal_digest(*head, *payload, tags, noise), _seal_digest(*head, values, tags, noise), identity)
 

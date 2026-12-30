@@ -70,31 +70,35 @@ def normalise(tags, raw, eps):
     return tags * torch.rsqrt(raw.float().square().mean(-1, keepdim=True) + eps)
 
 
-def _variance(values, check, step):
-    """12 times the variance that rounding is expected to add to u . values."""
-    base = bf16_step(values)                                                # projection and RoPE rounding, and one more for a BF16 copy
-    var = 3 * base.square() if step is None else 2 * base.square() + step.square()
+def _variance(values, check, step, roundings):
+    """12 times the variance that rounding is expected to add to u . values.
+
+    roundings: how often the entry was rounded to BF16 on its way. The projection and RoPE make 2, a key norm adds 2 more
+    (the norm and its gain). An entry checked in BF16 is allowed one rounding extra.
+    """
+    base = bf16_step(values)
+    var = (roundings + 1) * base.square() if step is None else roundings * base.square() + step.square()
     if check.dim() == 2:
         return var.sum(-1, keepdim=True)                                    # check values are +1 or -1
     return torch.stack([(var * check[:, i].square()).sum(-1) for i in range(N_TAGS)], -1)
 
 
-def noise_code(values, check, step=None):
+def noise_code(values, check, step=None, roundings=2):
     """Expected rounding noise as one byte per head and token: standard deviation in quarter powers of two, rounded up.
 
     The sender takes it from verified data and seals it into the record. A receiver that estimated the noise from the data
     it is checking could be fooled, since a wrong MX scale makes both the error and the expected noise larger.
     """
-    var = _variance(values.float(), check, step).amax(-1).clamp_min(NOISE_FLOOR) / 12
+    var = _variance(values.float(), check, step, roundings).amax(-1).clamp_min(NOISE_FLOOR) / 12
     return (torch.ceil(2 * torch.log2(var)) + 128).clamp(0, 255).to(torch.uint8)
 
 
-def score(values, tags, check, step=None, noise=None):
+def score(values, tags, check, step=None, noise=None, roundings=2):
     """Residual of each entry in units of its expected rounding noise; the larger of the two tags.
 
     values [..., T, D]; tags [..., T, 2]; check [T, 2, D] for keys or [2, D] for values.
     noise: the bytes from noise_code, for a receiver. Without it the noise is estimated from the values; step is then the
-    rounding step of each stored value, and is left out for BF16 entries.
+    rounding step of each stored value, and is left out for BF16 entries. roundings: see _variance.
     Entries that contain NaN, Inf or values too large to square score infinity.
     """
     v = values.float()
@@ -103,7 +107,7 @@ def score(values, tags, check, step=None, noise=None):
     else:
         got = torch.stack([(v * check[:, i]).sum(-1) for i in range(N_TAGS)], -1)
     if noise is None:
-        var = _variance(v, check, step)
+        var = _variance(v, check, step, roundings)
         z = (got - tags).abs() / (var.clamp_min(NOISE_FLOOR) / 12).sqrt()
         # A corrupted value above about 1e21 overflows the noise estimate. No real entry is that large, so fail it.
         z = torch.where(var.isfinite(), z, torch.inf)
