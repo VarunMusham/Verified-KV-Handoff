@@ -3,6 +3,7 @@
 set -e
 mkdir -p /root/kvwitness; cd /root; export HF_HUB_DISABLE_TELEMETRY=1
 [ -x venv/bin/pip ] || python3 -m venv venv || { apt-get update -qq; apt-get install -y -qq python3-venv; python3 -m venv venv; }
+(apt-get install -y -qq python3-dev gcc g++ || { apt-get update -qq; apt-get install -y -qq python3-dev gcc g++; }) >/dev/null   # torch.compile needs these
 venv/bin/pip install -q huggingface_hub
 (for m in "$@"; do venv/bin/hf download "$m" --exclude "*.bin" >/dev/null; done) & dl=$!
 venv/bin/pip install -q torch --index-url https://download.pytorch.org/whl/rocm10.2
