@@ -108,8 +108,9 @@ def score(values, tags, check, step=None, noise=None, roundings=2):
     Entries that contain NaN, Inf or values too large to square score infinity.
     """
     v = values.float()
-    if check.dim() == 2:
-        got = v @ check.T
+    if check.dim() == 2:                                                    # check is (s, s) and (s, -s): one pass over the values gives both sums
+        half = (v.unflatten(-1, (2, -1)) * check[0, : v.shape[-1] // 2]).sum(-1)
+        got = torch.stack((half[..., 0] + half[..., 1], half[..., 0] - half[..., 1]), -1)
     else:
         got = torch.stack([(v * check[:, i]).sum(-1) for i in range(N_TAGS)], -1)
     if noise is None:

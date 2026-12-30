@@ -53,11 +53,16 @@ def _mix(w):
     return w ^ ((w >> 31) & 0x1FFFFFFFF)
 
 
-def digest_tensor(*tensors):
+def sum_words(w, start, golden):
+    """Kernel of the digest. start and golden are tensors, so that torch.compile does not fold them into constants."""
+    return _mix(w + (torch.arange(w.shape[0], device=w.device) + start) * golden).sum()     # wraps modulo 2**64
+
+
+def digest_tensor(*tensors, kernel=sum_words):
     """64-bit digest as an int64 scalar tensor, without waiting for the GPU.
 
     Every 8-byte word is mixed together with its position, then all are added modulo 2**64. A change of one word is always
-    detected. Changes of several words cancel with a chance of about 2**-64. Not cryptographic.
+    detected. Changes of several words cancel with a chance of about 2**-64. Not cryptographic. kernel: a compiled sum_words.
     """
     total, start = 0, 0
     for t in tensors:
@@ -66,8 +71,7 @@ def digest_tensor(*tensors):
         if pad:
             b = torch.nn.functional.pad(b, (0, pad))
         w = b.view(torch.int64)
-        i = torch.arange(start + 1, start + 1 + w.numel(), device=w.device)
-        total = total + _mix(w + i * GOLDEN).sum()                          # wraps modulo 2**64
+        total = total + kernel(w, torch.tensor(start + 1, device=w.device), torch.tensor(GOLDEN, device=w.device))
         start += w.numel()
     return total
 

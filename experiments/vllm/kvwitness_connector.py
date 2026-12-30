@@ -12,7 +12,7 @@ receiver reads and converts again, up to three times, and then reports the block
     cycle       these four in turn, one per request, so that they can be compared within one server
 Eager execution is needed, because the tags are made by a wrapper around the projections.
 """
-import json, os, random, sys, time
+import json, math, os, random, sys, time
 from pathlib import Path
 
 import torch
@@ -24,12 +24,14 @@ from vllm.model_executor.layers import rotary_embedding
 ROOT = Path(__file__).resolve().parents[2]; sys.path[:0] = [str(ROOT / "src"), str(ROOT / "experiments" / "demo")]
 from handoff_demo import CONVERT, VALUES, corrupt_conversion, corrupt_values, draw  # noqa: E402
 from kvwitness import FORMATS, TagMaker, conversion_ok, mx_decode, mx_encode, noise_code, normalise, score, tag_vectors  # noqa: E402
-from kvwitness.handoff import digest_tensor  # noqa: E402
+from kvwitness import handoff  # noqa: E402
 from kvwitness.tag import apply_rope  # noqa: E402
 
 F, LIMIT, LIMIT_MX, GROUP = FORMATS["MXFP8"], 8.0, 12.0, 512
 MODES = "none", "checksum", "kvwitness", "layers"
 STATE = dict(on=False, layers=False, buffer=None, worst=None, plan=None)
+kernel = torch.compile(handoff.sum_words, dynamic=True)
+digest_tensor = lambda *x: handoff.digest_tensor(*x, kernel=kernel)
 f_check = torch.compile(lambda x, t, w: score(x, t, w).amax())
 f_encode = torch.compile(lambda x: mx_encode(x, F))
 f_decode = torch.compile(lambda c, s: mx_decode(c, s, F)[0].to(torch.bfloat16))
@@ -68,7 +70,7 @@ def _wrap_linear(cls):
             if STATE["buffer"] is not None: STATE["buffer"][self.kvw_index][context[name].slot_mapping[: tags.shape[0]]] = tags
         if STATE["layers"] and out.shape[-1] % GROUP == 0:
             if not hasattr(self, "kvw_all"): bias = getattr(self, "bias", None); self.kvw_all = TagMaker(self.weight, bias, out.shape[-1] // GROUP)
-            z = f_check(out.unflatten(-1, (-1, GROUP)).transpose(0, 1), self.kvw_all(input_), tag_vectors(GROUP, out.device))
+            z = f_check(out.unflatten(-1, (-1, GROUP)), self.kvw_all(input_).transpose(0, 1), tag_vectors(GROUP, out.device))
             STATE["worst"] = z if STATE["worst"] is None else torch.maximum(STATE["worst"], z)
         return result
     cls.forward = forward
@@ -79,7 +81,7 @@ class KVWitnessConnector(ExampleConnector):
         super().__init__(vllm_config=vllm_config, role=role, kv_cache_config=kv_cache_config)
         get = self._kv_transfer_config.get_from_extra_config
         self.mode, self.log, self.bad, self.fault = get("mode", "kvwitness"), get("log", ""), set(), get("fault", ""); self.count = 0
-        self.timing = get("timing", False)
+        self.timing, self.tables = get("timing", False), {}
         self.producer = role.name == "WORKER" and self._kv_transfer_config.is_kv_producer; self.sent = 0
         if self.producer:
             for cls in (vllm_linear.ColumnParallelLinear, vllm_linear.RowParallelLinear): _wrap_linear(cls)
@@ -113,9 +115,11 @@ class KVWitnessConnector(ExampleConnector):
 
     def checks(self, n, D, device):
         """Tag vectors for keys at positions 0 .. n - 1, from the server's own table of cosines, and for values."""
+        if n in self.tables: return self.tables[n]
         table = next(iter(rotary_embedding._ROPE_DICT.values())).cos_sin_cache[:n].squeeze(1).to(device).float(); c, s = table.chunk(2, -1)
         c, s = (torch.cat((x, x), -1) if x.shape[-1] == D // 2 else x for x in (c, s))
-        u = tag_vectors(D, device); return apply_rope(u.expand(n, -1, -1), c[:, None], s[:, None]) / (c * c + s * s)[:, None], u
+        u = tag_vectors(D, device); self.tables[n] = apply_rope(u.expand(n, -1, -1), c[:, None], s[:, None]) / (c * c + s * s)[:, None], u
+        return self.tables[n]
 
     def save_kv_layer(self, layer_name, kv_layer, attn_metadata, **kwargs): return
 
@@ -143,7 +147,8 @@ class KVWitnessConnector(ExampleConnector):
             flags = torch.stack([z.amax(), x[0][0].float(), x[1][0].float(), *([STATE["worst"]] if STATE["worst"] is not None else [])]).tolist()
             ok = flags[0] <= LIMIT and flags[1] == flags[2] == 1 and max(flags[3:], default=0) <= LIMIT; self.last = flags
         digest = digest_tensor(codes, scales) if self.now != "none" else None; self.clock(t, "digest")
-        item = {k: None if v is None else v.cpu() for k, v in dict(codes=codes, scales=scales, tags=tags, noise=noise, value=value, digest=digest).items()}
+        parts = {k: v.contiguous() for k, v in dict(codes=codes, scales=scales, tags=tags, noise=noise, value=value, digest=digest).items() if v is not None}
+        item = [(k, v.dtype, tuple(v.shape)) for k, v in parts.items()], torch.cat([v.reshape(-1).view(torch.uint8) for v in parts.values()]).cpu()
         if ok: torch.save(item, self.path(r) + ".part"); os.replace(self.path(r) + ".part", self.path(r))
         self.clock(t, "write"); self.note(event="send", mode=self.now, fault=f, tokens=len(r.token_ids), ok=ok, scores=self.last if checked else None, ms=self.steps(t)); STATE["plan"] = None; self.prepare()
 
@@ -165,7 +170,9 @@ class KVWitnessConnector(ExampleConnector):
 
     def attempt(self, r, attempt):
         t = {}; self.clock(t, "start"); b, o, slots = self.split(r); p = self.path(r)
-        x = torch.load(p); x = {k: None if v is None else v.to(self.kv[0].device) for k, v in x.items()}; self.clock(t, "read")
+        parts, data = torch.load(p); data = data.to(self.kv[0].device); x, at = dict.fromkeys(("tags", "digest")), 0
+        for k, dtype, shape in parts: n = math.prod(shape) * dtype.itemsize; x[k] = data[at:at + n].clone().view(dtype).reshape(shape); at += n
+        self.clock(t, "read")
         good, why, mode = True, None, "none" if x["digest"] is None else "checksum" if x["tags"] is None else "kvwitness"
         if mode == "checksum": good = bool(digest_tensor(x["codes"], x["scales"]) == x["digest"]); why = None if good else "transfer"; self.clock(t, "digest")
         if mode == "kvwitness":
