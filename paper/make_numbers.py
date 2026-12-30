@@ -34,7 +34,7 @@ every = []
 for k, m in MODELS.items():
     for p in files(R / "chain" / f"{m}_mi300x_MXFP8_p1024.json"):
         d, rows = load(p); rows = [r | dict(model=k) for r in rows]; every += rows; hurt = [r | seen(r) for r in rows if r["damaging"] and r["site"] in CHAIN]
-        out[f"{k}ChainN"], out[f"{k}ChainCaught"] = num(len(hurt)), pct(sum(r["kvwitness"] for r in hurt), len(hurt)); out.setdefault("Prompts", 0); out["Prompts"] = max(out["Prompts"], len(d["clean"]))
+        out[f"{k}ChainN"], out[f"{k}ChainAbft"], out[f"{k}ChainCaught"] = num(len(hurt)), pct(sum(r["abft"] for r in hurt), len(hurt)), pct(sum(r["kvwitness"] for r in hurt), len(hurt)); out.setdefault("Prompts", 0); out["Prompts"] = max(out["Prompts"], len(d["clean"]))
 every = [r | seen(r) for r in every]; hurt = [r for r in every if r["damaging"]]
 for k, s in SITES.items():
     x = [r for r in hurt if r["site"] == s]; out[k + "N"] = num(len(x))
