@@ -1,0 +1,25 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+# large or regenerable tensors
+capture.pt
+# text extracted from third-party papers; rebuild with scripts/fetch_corpus.sh
+corpus.txt
+# LaTeX build products
+paper/build/
+*.aux
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+# Vivado
+*.jou
+.Xil/
+# credentials
+.env
+*.pem
+id_*
