@@ -2,8 +2,9 @@
 
 Faults are injected in the projection output (compute stage) or inside the format converter (convert stage).
 One event hits 32 consecutive tokens of one head in one layer, except one_bit, which hits a single value.
-Each event is judged by: the BF16 tag check, the tag check after conversion, both together (the proposed
-handoff) and a range check on the converted values. A digest taken after conversion, as serving systems do
+Each event is judged by: the sender's BF16 tag check, the sender's comparison of the conversion with the
+original, both together (the handoff), the receiver's tag check on the converted data alone, and a range
+check on the converted values. A digest taken after conversion, as serving systems do
 for transfers today, covers neither stage, because the faulty bytes are the ones it seals.
 
 A fault is harmful if it changes any top-1 token or gives KL > 0.01 over the following tokens, compared with
@@ -19,7 +20,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, DynamicCache
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from kvwitness import FORMATS, TagMaker, mx_decode, mx_encode, rope_check_vectors, score, tag_vectors  # noqa: E402
+from kvwitness import FORMATS, TagMaker, conversion_ok, mx_decode, mx_encode, rope_check_vectors, score, tag_vectors  # noqa: E402
 from kvwitness.formats import flip_bf16  # noqa: E402
 from kvwitness.tag import apply_rope  # noqa: E402
 
@@ -97,16 +98,16 @@ def main():
     if DEV == "cuda": torch.cuda.empty_cache()
     entry = raw.clone(); entry[:, :, 0] = apply_rope(raw[:, :, 0].float(), cos, sin).to(torch.bfloat16)
     w = torch.stack((rope_check_vectors(cos, sin), tag_vectors(D).expand(P, -1, -1)))    # [K/V, T, 2, D]
-    clean = torch.empty(entry.shape); sb = torch.empty(entry.shape[:-1]); sm = torch.empty(entry.shape[:-1])
+    conv_bad = 0; clean = torch.empty(entry.shape); sb = torch.empty(entry.shape[:-1]); sm = torch.empty(entry.shape[:-1])
     for s in range(n):
-        v, st = mx_decode(*mx_encode(entry[s], F), F); clean[s] = v
+        cs = mx_encode(entry[s], F); v, st = mx_decode(*cs, F); clean[s] = v; conv_bad += int((~conversion_ok(entry[s], *cs, F)).sum())
         for j in (0, 1):
             sb[s, :, j] = score(entry[s, :, j], tags[s, :, j], w[j]); sm[s, :, j] = score(v[:, j], tags[s, :, j], w[j], st[:, j])
     c = a.seqs; lb, lm = sb[:c].max() * 1.1, sm[:c].max() * 1.1; amax = clean.abs().amax(-1)
     lr = amax[:c].amax((0, 3, 4)) * 1.1
     out = dict(model=a.model, format=a.format, device=torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu",
                prompt=P, continuation=a.cont, trials=N, limits=dict(BF16=lb.item(), MX=lm.item()),
-               clean_checks=sb[c:].numel(), false_alarms=dict(tag_bf16=int((sb[c:] > lb).sum()), tag_mx=int((sm[c:] > lm).sum()),
+               clean_checks=sb[c:].numel(), false_alarms=dict(tag_bf16=int((sb[c:] > lb).sum()), receiver_tag=int((sm[c:] > lm).sum()), conversion=conv_bad,
                                                              range=int((amax[c:] > lr[None, :, :, None, None]).sum())), faults={})
     print(json.dumps({k: v for k, v in out.items() if k != "faults"}), f"{time.time() - t0:.0f}s", flush=True)
     model = load(torch.float32); X = lambda x: x[:, None]
@@ -131,8 +132,8 @@ def main():
         bad, st = mx_decode(*enc, F); g = tags[at]; cw = w[X(j), t]          # [N, SPAN, 2, D]
         flat = lambda x: x.flatten(0, 1)
         sc = lambda v, step=None: score(flat(v)[None], flat(g)[None], flat(cw), None if step is None else flat(step)[None])[0].view(N, SPAN)
-        det = dict(tag_bf16=(sc(e) > lb).any(1), tag_mx=(sc(bad, st) > lm).any(1))
-        det["handoff"] = det["tag_bf16"] | det["tag_mx"]
+        det = dict(tag_bf16=(sc(e) > lb).any(1), conversion=(~conversion_ok(e, *enc, F)).flatten(1).any(1))
+        det["handoff"] = det["tag_bf16"] | det["conversion"]; det["receiver_tag"] = (sc(bad, st) > lm).any(1)
         det["range"] = (~(bad.abs().amax(-1) <= lr[l, j][:, None])).any(1)
         live = ~(bad == clean[at]).all(-1).all(-1); kl = torch.zeros(N); top = torch.zeros(N, dtype=torch.bool); ctl = 0.0
         for q in s.unique():
