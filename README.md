@@ -11,6 +11,9 @@ Work in progress for the 2027 OCP Future Technologies Symposium.
 | `experiments/gate/` | First experiment: does the tag catch harmful faults? Kept as it was run |
 | `experiments/overhead/` | Speed cost of each step, and a vLLM prefill baseline |
 | `experiments/coverage/` | Which stage catches which fault, and false alarms on clean inputs |
+| `experiments/spread/` | Projection faults that spread through later layers, with no-fault controls |
+| `experiments/baselines/` | Cost of running the projection twice |
+| `experiments/demo/` | Prefill and decode in two processes, with recovery |
 | `results/` | Measured results, by experiment, model and hardware |
 | `scripts/droplet/` | Set up, push to and pull from an MI300X droplet |
 | `paper/` | Two-page paper. `paper/build.sh` fills in every number from `results/` |
