@@ -10,6 +10,7 @@ pseudo-random but fixed: with equal signs, blocks of values could change places 
 Tags are linear checksums. They are not cryptographic and do not protect against a deliberate attacker.
 """
 import hashlib
+from functools import lru_cache
 
 import torch
 
@@ -19,12 +20,17 @@ N_TAGS = 2
 NOISE_FLOOR = 1e-20     # variance; keeps near-zero entries from dividing by an underflowed estimate
 
 
-def tag_vectors(dim, device=None):
-    """Two sign vectors [2, dim]. The signs are the bits of SHAKE-128("KVWitness"), so any implementation can derive them."""
+@lru_cache
+def _signs(dim, device):
     half = dim // 2
     bits = hashlib.shake_128(b"KVWitness").digest((half + 7) // 8)
     s = torch.tensor([1.0 - 2 * (bits[i // 8] >> (i % 8) & 1) for i in range(half)], device=device)
     return torch.stack((torch.cat((s, s)), torch.cat((s, -s))))
+
+
+def tag_vectors(dim, device=None):
+    """Two sign vectors [2, dim]. The signs are the bits of SHAKE-128("KVWitness"), so any implementation can derive them."""
+    return _signs(dim, torch.device(device) if device is not None else torch.get_default_device())
 
 
 def apply_rope(x, cos, sin):

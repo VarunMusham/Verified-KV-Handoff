@@ -1,6 +1,6 @@
 """KVWitness inside vLLM: a KV connector that hands the cache of a prefill server to a decode server through shared memory.
 
-It extends vLLM's own ExampleConnector, which decides what to store and load, and replaces how. Three modes, set by
+It extends vLLM's own ExampleConnector, which decides what to store and load, and replaces how. Modes, set by
 kv_connector_extra_config["mode"], send the same MXFP8 payload:
     none        no check
     checksum    a digest of the payload, as serving systems do today
@@ -8,7 +8,8 @@ kv_connector_extra_config["mode"], send the same MXFP8 payload:
 Tags are made while each K and V projection runs and are kept in a buffer with the same slots as vLLM's paged KV memory, so they
 follow batching. A sender whose check fails publishes nothing, so the decode server finds no entry and prefills the prompt itself. A
 receiver reads and converts again, up to three times, and then reports the blocks to vLLM as failed.
-layers = true also checks every other linear layer of the prefill.
+    layers      the same, and every other linear layer of the prefill is checked
+    cycle       these four in turn, one per request, so that they can be compared within one server
 Eager execution is needed, because the tags are made by a wrapper around the projections.
 """
 import json, os, random, sys, time
@@ -18,7 +19,7 @@ import torch
 from vllm.distributed.kv_transfer.kv_connector.v1.example_connector import ExampleConnector
 from vllm.forward_context import get_forward_context, is_forward_context_available
 from vllm.model_executor.layers import linear as vllm_linear
-from vllm.model_executor.layers.rotary_embedding.base import RotaryEmbedding
+from vllm.model_executor.layers import rotary_embedding
 
 ROOT = Path(__file__).resolve().parents[2]; sys.path[:0] = [str(ROOT / "src"), str(ROOT / "experiments" / "demo")]
 from handoff_demo import CONVERT, VALUES, corrupt_conversion, corrupt_values, draw  # noqa: E402
@@ -27,7 +28,8 @@ from kvwitness.handoff import digest_tensor  # noqa: E402
 from kvwitness.tag import apply_rope  # noqa: E402
 
 F, LIMIT, LIMIT_MX, GROUP = FORMATS["MXFP8"], 8.0, 12.0, 512
-STATE = dict(on=False, layers=False, norm={}, rope=None, buffer=None, worst=None, plan=None)
+MODES = "none", "checksum", "kvwitness", "layers"
+STATE = dict(on=False, layers=False, buffer=None, worst=None, plan=None)
 f_check = torch.compile(lambda x, t, w: score(x, t, w).amax())
 f_encode = torch.compile(lambda x: mx_encode(x, F))
 f_decode = torch.compile(lambda c, s: mx_decode(c, s, F)[0].to(torch.bfloat16))
@@ -72,24 +74,22 @@ def _wrap_linear(cls):
     cls.forward = forward
 
 
-def _watch_rope():
-    plain = RotaryEmbedding.forward
-    def forward(self, *x, **y): STATE["rope"] = self; return plain(self, *x, **y)
-    RotaryEmbedding.forward = forward
-
-
 class KVWitnessConnector(ExampleConnector):
     def __init__(self, vllm_config, role, kv_cache_config):
         super().__init__(vllm_config=vllm_config, role=role, kv_cache_config=kv_cache_config)
         get = self._kv_transfer_config.get_from_extra_config
         self.mode, self.log, self.bad, self.fault = get("mode", "kvwitness"), get("log", ""), set(), get("fault", ""); self.count = 0
         self.timing = get("timing", False)
-        if role.name == "WORKER":
-            STATE.update(on=self.mode == "kvwitness" and self._kv_transfer_config.is_kv_producer, layers=get("layers", False))
-            if self.mode == "kvwitness":
-                _watch_rope()
-            if STATE["on"] or self.fault == "project":
-                for cls in (vllm_linear.ColumnParallelLinear, vllm_linear.RowParallelLinear): _wrap_linear(cls)
+        self.producer = role.name == "WORKER" and self._kv_transfer_config.is_kv_producer; self.sent = 0
+        if self.producer:
+            for cls in (vllm_linear.ColumnParallelLinear, vllm_linear.RowParallelLinear): _wrap_linear(cls)
+            self.prepare()
+
+    def prepare(self):
+        """Settle the mode and the fault of the next request, before its forward pass."""
+        self.now = MODES[self.sent % 4] if self.mode == "cycle" else self.mode; self.sent += 1
+        STATE.update(on=self.now in ("kvwitness", "layers"), layers=self.now == "layers", worst=None)
+        if self.fault == "project" and hasattr(self, "kv"): STATE["plan"] = self.draw()
 
     def draw(self):
         """The next fault, the same in every mode: one event in 32 tokens of one head."""
@@ -100,7 +100,9 @@ class KVWitnessConnector(ExampleConnector):
     # worker side ------------------------------------------------------------------------------------------------------
     def register_kv_caches(self, kv_caches):
         self.kv = [kv_caches[n] for n in sorted(kv_caches, key=lambda n: int(n.split("layers.")[1].split(".")[0]))]
-        if STATE["on"]: n = self.kv[0].shape[0] * self._block_size; STATE["buffer"] = [torch.zeros(n, 2 * self.layout()[0], 2, device=x.device) for x in self.kv]
+        if self.producer: n = self.kv[0].shape[0] * self._block_size; STATE["buffer"] = [torch.zeros(n, 2 * self.layout()[0], 2, device=x.device) for x in self.kv]
+
+        if self.producer and self.fault == "project": STATE["plan"] = self.draw()
 
     def note(self, **x):
         if self.log:
@@ -111,7 +113,7 @@ class KVWitnessConnector(ExampleConnector):
 
     def checks(self, n, D, device):
         """Tag vectors for keys at positions 0 .. n - 1, from the server's own table of cosines, and for values."""
-        table = STATE["rope"].cos_sin_cache[:n].squeeze(1).to(device).float(); c, s = table.chunk(2, -1)
+        table = next(iter(rotary_embedding._ROPE_DICT.values())).cos_sin_cache[:n].squeeze(1).to(device).float(); c, s = table.chunk(2, -1)
         c, s = (torch.cat((x, x), -1) if x.shape[-1] == D // 2 else x for x in (c, s))
         u = tag_vectors(D, device); return apply_rope(u.expand(n, -1, -1), c[:, None], s[:, None]) / (c * c + s * s)[:, None], u
 
@@ -119,7 +121,7 @@ class KVWitnessConnector(ExampleConnector):
 
     def wait_for_save(self):
         meta = self._get_connector_metadata(); jobs = [r for r in meta.requests if r.is_store]
-        for r in jobs if self._kv_transfer_config.is_kv_producer else (): self.send(r)
+        for r in jobs if self.producer else (): self.send(r)
 
     def path(self, r): return self._generate_foldername_debug(r.token_ids, mm_hashes=r.mm_hashes, create_folder=True) + "/entry.pt"
 
@@ -129,21 +131,21 @@ class KVWitnessConnector(ExampleConnector):
     def send(self, r):
         t = {}; self.clock(t, "start"); b, o, slots = self.split(r)
         kv = self.gather(b, o); self.clock(t, "gather"); f = self.draw() if self.fault == "encode" else STATE["plan"]
-        ok, tags, noise, value = True, None, None, None
-        if self.mode == "kvwitness":
+        ok, tags, noise, value, checked = True, None, None, None, STATE["on"]
+        if checked:
             tags = torch.stack([x[slots] for x in STATE["buffer"]]).permute(0, 2, 1, 3); tags = torch.stack(tags.chunk(2, 1))     # [K/V, L, H, T, 2]
             w = self.checks(kv.shape[3], kv.shape[4], kv.device); z = torch.stack([f_check(kv[j], tags[j], w[j]) for j in (0, 1)]); self.clock(t, "tag_check")
         codes, scales = f_encode(kv); self.clock(t, "encode")
         if self.fault == "encode": at = f["kv"], f["layer"], f["head"], slice(f["token"], f["token"] + 32); codes, scales = codes.clone(), scales.clone(); corrupt_conversion(codes[at], scales[at], f)
-        if self.mode == "kvwitness":
+        if checked:
             x = [f_send(kv[j], codes[j], scales[j], w[j]) for j in (0, 1)]; self.clock(t, "compare")
             noise = torch.stack([y[2] for y in x]); value = digest_tensor(x[0][1], x[1][1], tags, noise)
-            flags = torch.stack([z.amax(), x[0][0].float(), x[1][0].float(), *([STATE["worst"]] if STATE["worst"] is not None else [])]).tolist(); STATE["worst"] = None
+            flags = torch.stack([z.amax(), x[0][0].float(), x[1][0].float(), *([STATE["worst"]] if STATE["worst"] is not None else [])]).tolist()
             ok = flags[0] <= LIMIT and flags[1] == flags[2] == 1 and max(flags[3:], default=0) <= LIMIT; self.last = flags
-        digest = digest_tensor(codes, scales) if self.mode != "none" else None; self.clock(t, "digest")
+        digest = digest_tensor(codes, scales) if self.now != "none" else None; self.clock(t, "digest")
         item = {k: None if v is None else v.cpu() for k, v in dict(codes=codes, scales=scales, tags=tags, noise=noise, value=value, digest=digest).items()}
         if ok: torch.save(item, self.path(r) + ".part"); os.replace(self.path(r) + ".part", self.path(r))
-        self.clock(t, "write"); STATE["plan"] = None; self.note(event="send", fault=f, tokens=len(r.token_ids), ok=ok, scores=getattr(self, "last", None), ms=self.steps(t))
+        self.clock(t, "write"); self.note(event="send", mode=self.now, fault=f, tokens=len(r.token_ids), ok=ok, scores=self.last if checked else None, ms=self.steps(t)); STATE["plan"] = None; self.prepare()
 
     def break_values(self, kv):
         f = self.draw(); at = f["layer"], f["head"], slice(f["token"], f["token"] + 32); x = kv[f["kv"]] = kv[f["kv"]].clone()
@@ -155,7 +157,6 @@ class KVWitnessConnector(ExampleConnector):
     def start_load_kv(self, forward_context, **kwargs):
         for r in self._get_connector_metadata().requests:
             if not r.is_store: self.receive(r)
-            elif self.fault == "project": STATE["plan"] = self.draw()
 
     def receive(self, r):
         for attempt in range(3):
@@ -165,10 +166,9 @@ class KVWitnessConnector(ExampleConnector):
     def attempt(self, r, attempt):
         t = {}; self.clock(t, "start"); b, o, slots = self.split(r); p = self.path(r)
         x = torch.load(p); x = {k: None if v is None else v.to(self.kv[0].device) for k, v in x.items()}; self.clock(t, "read")
-        good, why = True, None
-        if self.mode == "checksum": good = bool(digest_tensor(x["codes"], x["scales"]) == x["digest"]); why = None if good else "transfer"; self.clock(t, "digest")
-        if self.mode == "kvwitness":
-            if STATE["rope"] is None: STATE["rope"] = next(m for m in __import__("gc").get_objects() if isinstance(m, RotaryEmbedding))
+        good, why, mode = True, None, "none" if x["digest"] is None else "checksum" if x["tags"] is None else "kvwitness"
+        if mode == "checksum": good = bool(digest_tensor(x["codes"], x["scales"]) == x["digest"]); why = None if good else "transfer"; self.clock(t, "digest")
+        if mode == "kvwitness":
             w = self.checks(x["codes"].shape[3], x["codes"].shape[4], x["codes"].device)
             y = [f_receive(x["codes"][j], x["scales"][j], x["tags"][j], w[j], x["noise"][j]) for j in (0, 1)]; kv = [v for v, _ in y]
             if self.fault == "decode" and not attempt: self.break_values(kv)
@@ -178,7 +178,7 @@ class KVWitnessConnector(ExampleConnector):
             self.clock(t, "digest")
         else: kv = [f_decode(x["codes"][j], x["scales"][j]) for j in (0, 1)]; self.fault == "decode" and not attempt and self.break_values(kv); self.clock(t, "decode")
         if good: self.scatter(kv, b, o)
-        self.clock(t, "scatter"); self.note(event="receive", tokens=len(r.token_ids), ok=good, why=why, attempt=attempt, scores=getattr(self, "last", None), ms=self.steps(t)); return good
+        self.clock(t, "scatter"); self.note(event="receive", mode=mode, tokens=len(r.token_ids), ok=good, why=why, attempt=attempt, scores=getattr(self, "last", None), ms=self.steps(t)); return good
 
     def get_block_ids_with_load_errors(self): bad, self.bad = self.bad, set(); return bad
 
