@@ -1,102 +1,92 @@
-"""Writes every measured number used in the paper and poster to numbers.tex, straight from results/. Run before compiling."""
-import json
+"""Collect every measured number of the paper from results/ into paper/numbers.tex, one LaTeX macro each.
+
+Usage: python paper/make_numbers.py     (add --partial while runs are missing: their macros become TBD)
+"""
+import json, random, re, statistics, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]; R = ROOT / "results"
-MODELS = {"Qwen": "Qwen2.5-7B", "Mistral": "Mistral-7B-v0.1", "Falcon": "Falcon3-7B-Base", "QwenBig": "Qwen2.5-14B"}
-VALUES = {"BitFlip": "one_bit", "Stuck": "stuck_lane", "Lane": "zero_lane", "Block": "zero_block", "Stale": "stale", "Swap": "swapped"}
-CONVERT = ("scale_off", "scale_stale", "codes_zeroed", "blocks_swapped", "stuck_bit")
-out = {}
-load = lambda p: json.loads(p.read_text(encoding="utf-8"))
+ROOT = Path(__file__).resolve().parents[1]; R = ROOT / "results"; sys.path[:0] = [str(ROOT / "experiments" / "chain")]
+import importlib.util  # noqa: E402
+from summarize import KL, load, seen  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("vllm_summary", ROOT / "experiments" / "vllm" / "summarize.py"); speed = importlib.util.module_from_spec(spec); spec.loader.exec_module(speed)
+MODELS = dict(Qwen="Qwen2.5-7B", QwenBig="Qwen2.5-14B", QwenNew="Qwen3-8B", Mistral="Mistral-7B-v0.1", Falcon="Falcon3-7B-Base")
+SITES = dict(Project="project", Repeat="project_tag", Rope="rope", Store="store", Encode="encode", Decode="decode", Other="upstream")
+CHAIN = ("project", "project_tag", "rope", "store", "encode", "decode")
+PARTIAL = "--partial" in sys.argv; out = {}
 num = lambda n: f"{n:,}".replace(",", "{,}")
 
 
-def pct(good, n):
-    """One decimal, but never round a miss up to 100 or a hit down to 0."""
-    if good == n: return "100"
-    if good == 0: return "0"
-    return f"{min(max(100 * good / n, 0.1), 99.9):.1f}"
+def pct(a, b):
+    """One decimal, and never 100 or 0 unless it is exactly that."""
+    p = 100 * a / b; return f"{p:.0f}" if a in (0, b) else f"{min(max(p, 0.1), 99.9):.1f}"
 
 
-def rows(models, suffix, faults, fmt="MXFP8", prompt=1024):
-    """Every harmful trial of these runs, as dictionaries."""
-    r = []
-    for m in models:
-        p = R / "coverage" / f"{MODELS[m]}_mi300x_{fmt}_p{prompt}_fixed{suffix}.json"
-        F = load(p)["faults"]
-        for k in faults: r += [dict(zip(F[k]["columns"], t)) for t in F[k]["trials"]]
-    return r
+def span(x, f=".1f"): return format(min(x), f), format(max(x), f)
+def files(*p):
+    x = [q for q in p if Path(q).exists()]
+    if len(x) < len(p) and not PARTIAL: sys.exit(f"missing: {[str(q) for q in p if q not in x]}")
+    return x
 
 
-def put(name, r, tag):
-    """Share of the harmful trials r that each check caught."""
-    n = len(r); out[f"{name}N"] = num(n); hit = lambda f: sum(bool(f(x)) for x in r)
-    out[f"{name}Miss"] = num(n - hit(lambda x: x[tag])); out[f"{name}Caught"] = pct(hit(lambda x: x[tag]), n)
-    for c, f in dict(Range=lambda x: x["range"], Zeros=lambda x: x["zeros"], Norm=lambda x: x["norm"], Simple=lambda x: x["range"] or x["zeros"] or x["norm"]).items(): out[name + c] = pct(hit(f), n)
-
-
-sender = lambda faults, models=MODELS: rows(models, "", faults) + rows(models, "_compute_seed1", faults)
-for name, k in VALUES.items(): put(name, sender([k]), "tag_bf16"); put("Rx" + name, rows(MODELS, "_receive", [k]), "receiver_tag")
-compute = sender(VALUES.values()); put("Compute", compute, "tag_bf16"); put("ComputeStrong", [x for x in compute if x["kl"] > 0.1], "tag_bf16")
-late = rows(MODELS, "_receive", VALUES.values()); put("Rx", late, "receiver_tag"); put("RxStrong", [x for x in late if x["kl"] > 0.1], "receiver_tag")
-for m in MODELS: put(m + "Compute", sender(VALUES.values(), [m]), "tag_bf16"); put(m + "Rx", rows([m], "_receive", VALUES.values()), "receiver_tag")
-put("Convert", rows(MODELS, "", CONVERT), "conversion"); put("ConvertTag", rows(MODELS, "", CONVERT), "receiver_tag")
-for name, fmt in (("Eight", "MXFP8"), ("Six", "MXFP6"), ("Four", "MXFP4")):                       # Qwen2.5-7B only
-    put(name, rows(["Qwen"], "", [*VALUES.values(), *CONVERT], fmt), "handoff"); put(name + "Rx", rows(["Qwen"], "_receive", VALUES.values(), fmt), "receiver_tag"); put(name + "Convert", rows(["Qwen"], "", CONVERT, fmt), "receiver_tag")
-put("Long", rows(["Qwen"], "", [*VALUES.values(), *CONVERT], prompt=2048), "handoff")
-for s, name in ((1, "SpanOne"), (4, "SpanFour")): put(name, rows(["Qwen"], f"_compute_span{s}", VALUES.values()), "tag_bf16")
-
-clean = [load(p) for p in (R / "clean_scores").glob("*_mi300x_p*.json")]; inputs = [r for d in clean for r in d["inputs"].values()]
-at1k = [r for d in clean if d["prompt"] == 1024 for r in d["inputs"].values()]; longer = [r for d in clean if d["prompt"] > 1024 for r in d["inputs"].values()]
-out["CleanBillions"] = f"{sum(r['checks'] for r in inputs) / 1e9:.1f}"; out["CleanAlarms"] = num(sum(r[f]["alarms"] for r in inputs for f in ("BF16", "MXFP8", "MXFP4")) + sum(r["conversion_alarms"] for r in inputs))
-speed = [r for p in (R / "overhead").glob("*.json") for r in load(p)["runs"]]                      # clean scores were recorded there too
-for f, t in (("BF16", "BF"), ("MXFP8", "MX")):
-    out[f"CleanMax{t}"] = f"{max(r[f]['max'] for r in at1k):.2f}"; out[f"CleanMaxLong{t}"] = f"{max([r[f]['max'] for r in longer] + [r['max_clean_score'][f] for r in speed]):.2f}"
-val = [load(R / "coverage" / f"{m}_mi300x_MXFP8_p1024_fixed.json") for m in MODELS.values()]
-out["CheapClean"] = f"{sum(d['clean_checks'] for d in val) / 1e6:.0f}"
-for c, n in (("range", "Range"), ("zeros", "Zeros"), ("norm", "Norm")): out[f"CheapAlarms{n}"] = num(sum(d["false_alarms"][c] for d in val))
-
-send, recv, layer, short, layer_recv = [], [], [], [], []
-at = lambda p, t: next(r for r in load(p)["runs"] if r["tokens"] == t)
-for m in MODELS.values():
-    vp, op = R / "overhead" / "vllm" / f"{m}_mi300x_b1.json", R / "overhead" / f"{m}_mi300x_b1_compiled.json"
-    v, o = at(vp, 2048)["median_ms"], at(op, 2048)
-    send.append((o["sender_verification_ms"], 100 * o["sender_verification_ms"] / v)); recv.append(100 * o["receiver_verification_ms"] / v)
-    if any(r["tokens"] == 512 for r in load(vp)["runs"]) and any(r["tokens"] == 512 for r in load(op)["runs"]): short.append(100 * at(op, 512)["sender_verification_ms"] / at(vp, 512)["median_ms"])
-    p = R / "overhead" / f"{m}_mi300x_b1_compiled_layerwise.json"
-    if p.exists(): layer.append(100 * at(p, 2048)["sender_verification_ms"] / v); layer_recv.append(100 * at(p, 2048)["receiver_verification_ms"] / v)
-for k, (_, p) in zip(MODELS, send): out[f"{k}Send"] = f"{p:.1f}"
-rng = lambda x, f=".1f": (f"{min(x):{f}}", f"{max(x):{f}}")
-out["SendLow"], out["SendHigh"] = rng([p for _, p in send]); out["SendMsLow"], out["SendMsHigh"] = rng([t for t, _ in send]); out["RecvLow"], out["RecvHigh"] = rng(recv); out["LayerLow"], out["LayerHigh"] = rng(layer)
-out["ShortLow"], out["ShortHigh"] = rng(short); out["LayerRecvLow"], out["LayerRecvHigh"] = rng(layer_recv)
-twice = [load(R / "baselines" / f"{m}_mi300x_recompute_t2048.json")["median_ms"] for m in MODELS.values()]
-for k, t in zip(MODELS, twice): out[f"{k}TagMs"], out[f"{k}TwiceMs"] = f"{t['tag']:.1f}", f"{t['recompute']:.1f}"
-out["TagMsLow"], out["TagMsHigh"] = rng([t["tag"] for t in twice]); out["TwiceMsLow"], out["TwiceMsHigh"] = rng([t["recompute"] for t in twice]); out["TwiceMoreLow"], out["TwiceMoreHigh"] = rng([100 * (t["recompute"] / t["tag"] - 1) for t in twice], ".0f")
-
-demos = [load(p) for p in sorted((R / "demo").glob("*_mi300x.json"))]
-for s, S in (("none", "None"), ("checksum", "Sum"), ("kvwitness", "Kvw")):
-    for k in ("clean", "compute", "convert", "transfer", "receive"):
-        c = [d["cells"][f"{s}/{k}"] for d in demos]
-        for f, F in (("corrupted_reached_decode", "Bad"), ("outputs_changed", "Out"), ("detected", "Det")): out[f"Demo{S}{k.title()}{F}"] = num(sum(x[f] for x in c))
-out["DemoN"] = num(sum(d["cells"]["none/clean"]["requests"] for d in demos))
-again = [d["cells"]["kvwitness/compute"]["median_ms"] - d["cells"]["kvwitness/clean"]["median_ms"] for d in demos]; out["RedoLow"], out["RedoHigh"] = rng(again, ".0f")
-times = [load(p) for p in (R / "demo").glob("*_mi300x_timing_p*.json")]                # fault-free, set-ups alternated
-out["PathLow"], out["PathHigh"] = rng([d["extra_pct_over_checksum"] for d in times]); out["PathMsLow"], out["PathMsHigh"] = rng([d["extra_ms_over_checksum_quartiles"]["kvwitness"][1] for d in times])
-harm = [r for m in ("Qwen", "Mistral") for r in load(R / "demo" / f"{MODELS[m]}_mi300x_harm.json")["rows"] if r["reached"]["kvwitness"]]   # demo faults that got through
-out["SlipN"], out["SlipHarm"] = num(len(harm)), num(sum(r["harmful"] for r in harm))
-
-# Projection faults that spread through later layers. Damaging: output moved further than in every fault-free rerun of that model.
-kl = lambda r: float("inf") if r["max_kl"] != r["max_kl"] else r["max_kl"]                       # NaN output counts as unlimited damage
-total, hit, free, first = 0, 0, [], []
+# Faults at every step of a real prefill
+every = []
 for k, m in MODELS.items():
-    d = load(R / "spread" / f"{m}_mi300x.json"); old = lambda r: r["top1_changed"] or kl(r) > d["kl_limit"]
-    rerun = [r for r in d["rows"] if r["kind"] == "batch"]; faults = [r for r in d["rows"] if r["kind"] in VALUES.values()]; top = max(kl(r) for r in rerun)
-    hurt = [r for r in faults if kl(r) > top]; seen = lambda x: sum(r["score"] > d["tag_limit"] for r in x)
-    total += len(hurt); hit += seen(hurt); free.append(100 * sum(old(r) for r in rerun) / len(rerun)); first.append(100 * seen([r for r in faults if old(r)]) / sum(old(r) for r in faults))
-    out[f"{k}SpreadN"], out[f"{k}SpreadCaught"], out[f"{k}SpreadMiss"] = num(len(hurt)), pct(seen(hurt), len(hurt)), num(len(hurt) - seen(hurt))
-out["SpreadN"], out["SpreadCaught"], out["SpreadMiss"] = num(total), pct(hit, total), num(total - hit)
-(out["FreeLow"], out["FreeHigh"]), (out["SpreadOldLow"], out["SpreadOldHigh"]) = rng(free, ".0f"), rng(first, ".0f")
+    for p in files(R / "chain" / f"{m}_mi300x_MXFP8_p1024.json"):
+        d, rows = load(p); rows = [r | dict(model=k) for r in rows]; every += rows; hurt = [r | seen(r) for r in rows if r["damaging"] and r["site"] in CHAIN]
+        out[f"{k}ChainN"], out[f"{k}ChainCaught"] = num(len(hurt)), pct(sum(r["kvwitness"] for r in hurt), len(hurt)); out.setdefault("Prompts", 0); out["Prompts"] = max(out["Prompts"], len(d["clean"]))
+every = [r | seen(r) for r in every]; hurt = [r for r in every if r["damaging"]]
+for k, s in SITES.items():
+    x = [r for r in hurt if r["site"] == s]; out[k + "N"] = num(len(x))
+    for c, key in dict(Abft="abft", Simple="simple", Kvw="kvwitness", Layers="layers", End="tag_end").items(): out[k + c] = pct(sum(r[key] for r in x), len(x))
+x = [r for r in hurt if r["site"] in CHAIN[:4]]; out["SimpleEntry"] = pct(sum(r["simple"] for r in x), len(x))      # these checks look at the entry in the sender
+x = [r for r in hurt if r["site"] in CHAIN]; first = [r for r in every if r["first_rule"] and r["site"] in CHAIN]
+out["TrialN"], out["ChainN"], out["ChainMiss"] = num(len(every)), num(len(x)), num(sum(not r["kvwitness"] for r in x))
+for c, key in dict(Abft="abft", Simple="simple", Kvw="kvwitness", End="tag_end").items(): out["Chain" + c] = pct(sum(r[key] for r in x), len(x))
+out["FirstN"], out["FirstKvw"] = num(len(first)), pct(sum(r["kvwitness"] for r in first), len(first))
+slip = [r for r in every if r["site"] in CHAIN and r["changed"] and not r["kvwitness"]]; ctrl = [r for r in every if r["site"] == "ulp"]
+for k, x in dict(Slip=slip, Control=ctrl).items():
+    byp = {}
+    for r in x: byp.setdefault((r["model"], r["prompt"]), []).append(r["damaging"])
+    g = random.Random(0); parts = list(byp.values()); boot = sorted(100 * sum(map(sum, s)) / sum(map(len, s)) for s in (g.choices(parts, k=len(parts)) for _ in range(1000)))    # resample prompts
+    out[k + "N"], out[k + "Rate"], out[k + "Low"], out[k + "High"] = num(len(x)), f"{100 * sum(r['damaging'] for r in x) / len(x):.1f}", f"{boot[25]:.1f}", f"{boot[974]:.1f}"
+
+# Cost inside vLLM
+sender, receiver, share, layers, plain = {}, {}, {}, {}, {}
+for k, m in MODELS.items():
+    b = R / "vllm" / f"{m}_t2048"
+    if len(files(f"{b}_plain.json", f"{b}_prefill.json", f"{b}_decode.json")) < 3: continue
+    plain[k] = json.load(open(f"{b}_plain.json"))["median_ms"]; s, r = speed.paired(f"{b}_prefill.json"), speed.paired(f"{b}_decode.json")
+    sender[k], receiver[k], layers[k] = s["kvwitness"][0], r["kvwitness"][0], s["layers"][0]; share[k] = 100 * sender[k] / plain[k]
+    out |= {f"{k}Plain": f"{plain[k]:.0f}", f"{k}Sum": f"{s['checksum'][0]:.1f}", f"{k}Send": f"{sender[k]:.1f}", f"{k}Share": f"{share[k]:.1f}", f"{k}Layers": f"{layers[k]:.0f}", f"{k}Recv": f"{receiver[k]:.1f}"}
+if plain:
+    (out["SendLow"], out["SendHigh"]), (out["ShareLow"], out["ShareHigh"]), (out["RecvLow"], out["RecvHigh"]) = span(sender.values()), span(share.values()), span(receiver.values())
+    out["LayersLow"], out["LayersHigh"] = span([100 * layers[k] / plain[k] for k in plain], ".0f")
+for t, name in ((512, "Short"), (8192, "Long")):
+    b = R / "vllm" / f"Qwen2.5-7B_t{t}"
+    if len(files(f"{b}_plain.json", f"{b}_prefill.json")) == 2: out[name + "Share"] = f"{100 * speed.paired(f'{b}_prefill.json')['kvwitness'][0] / json.load(open(f'{b}_plain.json'))['median_ms']:.1f}"
+twice = [json.load(open(p))["median_ms"] for p in files(*(R / "baselines" / f"{m}_mi300x_recompute_t2048.json" for m in MODELS.values()))]
+if twice: (out["TwiceLow"], out["TwiceHigh"]), (out["TagLow"], out["TagHigh"]) = span([t["recompute"] for t in twice]), span([t["tag"] for t in twice])
+
+# Faults inside vLLM
+n = {}
+for m in ("Qwen2.5-7B", "Qwen3-8B"):
+    for f in ("project", "encode", "decode", "clean"):
+        side = "decode" if f == "decode" else "prefill"
+        for p in files(R / "vllm" / f"{m}_faults_kvwitness_{f}_{side}.json.steps"):
+            e = [json.loads(l) for l in open(p)]; e = [x for x in e if x.get("event") and not x.get("attempt")][8:]; a, b = n.get(f, (0, 0)); n[f] = a + sum(not x["ok"] for x in e), b + len(e)
+for f, (a, b) in n.items(): out[f"Serve{f.title()}Caught"], out[f"Serve{f.title()}N"] = num(a), num(b)
+
+# Clean runs
+clean = [json.load(open(p)) for p in files(*(R / "clean" / f"{m}_mi300x.json" for m in MODELS.values()))]
+if clean:
+    limit = lambda k: 8 if k.startswith(("BF16", "layer")) else 12
+    out["CleanBillions"] = f"{sum(v for d in clean for v in d['checks'].values()) / 1e9:.1f}"; out["CleanAlarms"] = num(sum(sum(h[limit(k) * 10:]) for d in clean for k, h in d["histogram"].items()))
+    for name, start in dict(BF="BF16", MX="MXFP8", Layer="layer").items(): out["CleanMax" + name] = f"{max(v['score'] for d in clean for k, v in d['highest'].items() if k.startswith(start)):.1f}"
+
 contact = ROOT / "paper" / "contact.txt"                                     # local file, not in the repository
 out["Contact"] = contact.read_text(encoding="utf-8").strip() if contact.exists() else ""
-(ROOT / "paper" / "numbers.tex").write_text("% Generated by make_numbers.py. Do not edit.\n" + "".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in out.items()), encoding="utf-8", newline="\n")
-print("\n".join(f"{k} = {v}" for k, v in out.items() if k != "Contact"))
+if PARTIAL:
+    for k in set(re.findall(r"\\((?!IEEE)[A-Z][A-Za-z]+)\b", (ROOT / "paper" / "main.tex").read_text(encoding="utf-8"))) - set(out) - {"ClassError", "Contact"}: out[k] = "TBD"
+(ROOT / "paper" / "numbers.tex").write_text("% written by paper/make_numbers.py\n" + "".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in out.items()), encoding="utf-8", newline="\n")
+if __name__ == "__main__": print(json.dumps(out, indent=1))
