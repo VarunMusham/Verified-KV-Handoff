@@ -60,6 +60,9 @@ for c, key in dict(Abft="abft", Simple="simple", Kvw="kvwitness", End="tag_end")
 loud = [r for r in x if r["kl"] > 0.1]; out["LoudN"], out["LoudCheap"], out["LoudKvw"], out["LoudEnd"] = num(len(loud)), pct(sum(r["cheap"] for r in loud), len(loud)), pct(sum(r["kvwitness"] for r in loud), len(loud)), pct(sum(r["tag_end"] for r in loud), len(loud))
 sender = lambda r: r["tag"] > 8 or r["before"] > 8
 bare = lambda r: r["compare"] or r["site"] == "decode"                                              # what KVWitness has left without its tag: the comparison and the digest
+full = lambda r: r["abft"] or r["site"] == "store" or bare(r) or (r["site"] == "rope" and sender(r))     # every step checked separately: checksums for the product and through the rotation (measured as the tag of the sender), then digest, comparison, digest. The digests find every fault by construction
+for k, y in dict({k: [r for r in hurt if r["site"] == site] for k, site in SITES.items()}, Chain=x).items(): out[k + "Full"], out[k + "End"] = pct(sum(map(full, y)), len(y)), pct(sum(r["tag_end"] for r in y), len(y))
+for k in MODELS: y = [r for r in x if r["model"] == k]; out[k + "ChainEnd"] = pct(sum(r["tag_end"] for r in y), len(y))
 apart = lambda r: r["abft"] or r["site"] in ("rope", "store") or bare(r)                            # each step on its own: product checksum, rotation done twice, digest from the rotation on. The last two find every fault that strikes once, by construction
 out["NoTag"], out["ApartN"], out["Apart"] = pct(sum(map(bare, x)), len(x)), num(sum(map(apart, x))), pct(sum(map(apart, x)), len(x)); out["KvwN"] = num(sum(r["kvwitness"] for r in x))
 out["OnlyReceiver"] = num(sum(r["kvwitness"] and not (bare(r) or sender(r)) for r in x))
@@ -97,7 +100,7 @@ twice = [json.load(open(p))["median_ms"] for p in files(*(R / "baselines" / f"{m
 if twice: (out["TwiceLow"], out["TwiceHigh"]), (out["TagLow"], out["TagHigh"]) = span([t["recompute"] for t in twice]), span([t["tag"] for t in twice])
 
 # Faults inside vLLM
-n, text = {}, dict(Open=0, OpenProject=0, Kvw=0, N=0, Passed=0, Back=0); ulp = dict(N=0, Changed=0, Refused=0)
+n, text = {}, dict(Format=0, Open=0, OpenProject=0, Kvw=0, N=0, Passed=0, Back=0); ulp = dict(N=0, Changed=0, Refused=0)
 for m in SERVED:
     for f in ("project", "encode", "decode", "clean"):
         side = "decode" if f == "decode" else "prefill"
@@ -107,6 +110,7 @@ for m in SERVED:
     b = R / "vllm" / f"{m}_faults"; read = lambda p: json.load(open(f"{b}_{p}.json"))["outputs"]
     if len(files(*(f"{b}_{k}_{f}_decode.json" for k in ("none", "kvwitness") for f in ("clean", "project", "encode", "decode")), f"{b}_none_clean_prefill.json")) < 9: continue
     good = dict(none=read("none_clean_decode"), kvwitness=read("kvwitness_clean_decode"))
+    text["Format"] += sum(x != y for x, y in zip(good["none"], read("none_clean_prefill")))          # what the MX payload does to the text without any fault
     for f in ("project", "encode", "decode"):
         sent = [x for x in map(json.loads, open(f"{b}_kvwitness_{f}_prefill.json.steps")) if x.get("event") == "send"][8:]; a, c = read(f"none_{f}_decode"), read(f"kvwitness_{f}_decode"); first = read("none_clean_prefill"); assert len(sent) == len(a) == len(c)
         text["N"] += len(a); text["Open"] += sum(x != y for x, y in zip(a, good["none"])); text["OpenProject"] += (f == "project") * sum(x != y for x, y in zip(a, good["none"]))
@@ -145,14 +149,14 @@ def lasting_rows(end):
         for p in files(R / "repeat" / f"{m}_mi300x_p1024{end}.json"):
             for r in json.load(open(p))["rows"]:
                 r["snd"] = r["tag"] > 8 or r["compare"] or ("Qwen3" in m and r["product"] > 8); r["one"] = r["snd"] or r["receive"] > 12
-                r["snd"] |= r.get("tag_all", 0) > 2; r["kvw"] = r["one"] or r["snd"] or r.get("receive_all", 0) > 2; r["sums"] = r["product"] > 8; r["apart"] = r["product"] > 8 or r["twice"] or r["compare"]; x.append(r)
+                r["snd"] |= r.get("tag_all", 0) > 2; r["kvw"] = r["one"] or r["snd"] or r.get("receive_all", 0) > 2; r["sums"] = r["product"] > 8; r["apart"] = r["product"] > 8 or r["twice"] or r["compare"]; r["end"] = r["receive"] > 12 or r.get("receive_all", 0) > 2; r["full"] = r["apart"] or r["tag"] > 8 or r["kind"].startswith("table"); x.append(r)     # full: also a checksum through the rotation, and a check of the position table that is assumed to miss nothing
     if not PARTIAL: assert not any(r["kvw"] for r in x if r["kind"] == "none")          # no alarm without a defect
     return [r for r in x if r["kind"] != "none"]
 for name, end in dict(Early="", New="_seed1").items():
     rows = lasting_rows(end); bad = [r for r in rows if r["damaging"]]; out[name + "Trials"] = num(len(rows)) if rows else "TBD"
     for k, kinds in KEYS.items():
         y = [r for r in bad if r["kind"] in kinds]
-        for c, key in dict(Abft="sums", Apart="apart", Kvw="kvw", One="one").items(): out[name + k + c] = pct(sum(r[key] for r in y), len(y)) if y else "TBD"
+        for c, key in dict(Abft="sums", Apart="apart", Kvw="kvw", One="one", Full="full", End="end").items(): out[name + k + c] = pct(sum(r[key] for r in y), len(y)) if y else "TBD"
         out[name + k + "N"] = num(len(y)) if y else "TBD"
         out[name + k + "Only"] = pct(sum(r["kvw"] and not r["snd"] for r in y), len(y)) if y else "TBD"      # seen by nobody but the receiver
     y = [r["apart"] or r["kind"] in KEYS["Table"] for r in bad]; out[name + "LastTabled"] = pct(sum(y), len(y)) if y else "TBD"       # the separate checks plus a check of the position table that misses nothing
@@ -162,8 +166,15 @@ all_tokens = [json.load(open(p)) for p in files(*(R / "clean_all_tokens" / f"{m}
 if all_tokens: out["AllMax"] = f"{max(v['score'] for d in all_tokens for k, v in d['highest'].items() if 'all tokens' in k):.1f}"; assert num(sum(sum(d["prompts"].values()) for d in all_tokens)) == out["CleanPrefills"]
 cost = [json.load(open(p))["median_ms"] for p in files(*(R / "baselines" / f"{m}_mi300x_chain_t2048.json" for m in MODELS.values()))]
 for k, key in dict(CostTag="tag", CostAll="tag_all", CostApart="separate").items(): out[k + "Low"], out[k + "High"] = span([c[key] for c in cost]) if cost else ("TBD", "TBD")
+far = [r for m in MODELS.values() for p in files(R / "other_hardware" / f"{m}_mi300x_p1024_seed2.json") for r in json.load(open(p))["rows"]]      # the receiver on the CPU (repeat.py --other-hardware)
+if far:
+    late = lambda r, a, b: r[a] > 12 or r[b] > 2
+    assert not any(late(r, "far", "far_all") for r in far if r["kind"] == "none") and all(r["far_digest"] for r in far)
+    y = [r for r in far if r["kind"] != "none"]; z = [r for r in y if r["damaging"]]
+    out |= dict(FarTrials=num(len(y)), FarN=num(len(z)), FarEnd=pct(sum(late(r, "far", "far_all") for r in z), len(z)), FarNear=pct(sum(late(r, "receive", "receive_all") for r in z), len(z)), FarDiffer=num(sum(late(r, "far", "far_all") != late(r, "receive", "receive_all") for r in y)))
 contact = ROOT / "paper" / "contact.txt"                                     # local file, not in the repository
 out["Contact"] = contact.read_text(encoding="utf-8").strip() if contact.exists() else ""
+if not PARTIAL: assert out["ChainFull"] == out["NewLastFull"]                 # the abstract gives one number for both
 if PARTIAL:
     for k in set(re.findall(r"\\((?!IEEE)[A-Z][A-Za-z]+)\b", (ROOT / "paper" / "main.tex").read_text(encoding="utf-8"))) - set(out) - {"ClassError", "Contact"}: out[k] = "TBD"
 (ROOT / "paper" / "numbers.tex").write_text("% written by paper/make_numbers.py\n" + "".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in out.items()), encoding="utf-8", newline="\n")
