@@ -155,6 +155,7 @@ for name, end in dict(Early="", New="_seed1").items():
         for c, key in dict(Apart="apart", Kvw="kvw", One="one").items(): out[name + k + c] = pct(sum(r[key] for r in y), len(y)) if y else "TBD"
         out[name + k + "N"] = num(len(y)) if y else "TBD"
         out[name + k + "Only"] = pct(sum(r["kvw"] and not r["snd"] for r in y), len(y)) if y else "TBD"      # seen by nobody but the receiver
+    y = [r["apart"] or r["kind"] in KEYS["Table"] for r in bad]; out[name + "LastTabled"] = pct(sum(y), len(y)) if y else "TBD"       # the separate checks plus a check of the position table that misses nothing
     out[name + "LoudMiss"] = num(sum(r["kl"] > 0.1 and not r["kvw"] for r in bad)) if bad else "TBD"; out[name + "LoudN"] = num(sum(r["kl"] > 0.1 for r in bad)) if bad else "TBD"
 all_tokens = [json.load(open(p)) for p in files(*(R / "clean_all_tokens" / f"{m}_mi300x{e}.json" for m in MODELS.values() for e in ("", "_fresh")))]
 if all_tokens: out["AllMax"] = f"{max(v['score'] for d in all_tokens for k, v in d['highest'].items() if 'all tokens' in k):.1f}"; assert num(sum(sum(d["prompts"].values()) for d in all_tokens)) == out["CleanPrefills"]
