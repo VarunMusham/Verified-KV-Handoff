@@ -75,4 +75,7 @@ def test_conversion_check(fmt):
     for bit in range(fmt.bits):                                             # any flipped bit of the largest value
         i = x.float().abs().argmax(-1, keepdim=True)
         bad = codes.scatter(-1, i, codes.gather(-1, i) ^ (1 << bit))
-        assert (~conversion_ok(x, bad, scales, fmt)).any(-1).float().mean() > 0.95
+        passed = conversion_ok(x, bad, scales, fmt).all(-1)
+        error = [(mx_decode(c, scales, fmt)[0] - x.float()).abs().gather(-1, i)[:, 0] for c in (codes, bad)]
+        assert (error[1] == error[0])[passed].all()                         # passes only if the value was a tie, so that both are correct
+        assert bit == 0 or passed.float().mean() < 0.05

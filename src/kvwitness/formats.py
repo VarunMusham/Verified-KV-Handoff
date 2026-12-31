@@ -18,10 +18,11 @@ class MiniFloat:
     exp: int
     man: int
     max: float
+    twos: bool = False      # two's complement integer
 
     @property
     def bits(self):
-        return 1 + self.exp + self.man
+        return self.exp + self.man + (not self.twos)
 
     @property
     def emin(self):
@@ -36,7 +37,8 @@ class MiniFloat:
 MXFP8 = MiniFloat("MXFP8", 4, 3, 448.0)
 MXFP6 = MiniFloat("MXFP6", 3, 2, 28.0)
 MXFP4 = MiniFloat("MXFP4", 2, 1, 6.0)
-FORMATS = {f.name: f for f in (MXFP8, MXFP6, MXFP4)}
+MXINT8 = MiniFloat("MXINT8", 2, 6, 127 / 64, twos=True)    # integers -127 .. 127 in steps of 1/64; the two top binades of a float with 6 mantissa bits
+FORMATS = {f.name: f for f in (MXINT8, MXFP8, MXFP6, MXFP4)}
 
 
 def _exponent(x):
@@ -71,16 +73,18 @@ def mx_encode(x, fmt):
     q = torch.round(y * _pow2(fmt.man - e)).int()                           # 0 .. 2**(man+1)
     # Adding the integer significand to the exponent field handles subnormals and round-up carries.
     code = ((e - fmt.emin) << fmt.man) + q
-    code = code | (torch.signbit(b).int() << (fmt.bits - 1))
+    neg = torch.signbit(b)
+    code = torch.where(neg, -code, code) if fmt.twos else code | (neg.int() << (fmt.bits - 1))
     scale = torch.where(ok, scale + 127, 255).to(torch.uint8)
-    return code.to(torch.uint8).flatten(-2), scale.squeeze(-1)
+    return (code & 0xFF).to(torch.uint8).flatten(-2), scale.squeeze(-1)
 
 
 def mx_decode(codes, scales, fmt):
     """-> (values, rounding step of each value), both float32."""
     c = codes.int().unflatten(-1, (-1, BLOCK))
     s = scales.int().unsqueeze(-1)
-    mag = c & ((1 << (fmt.bits - 1)) - 1)
+    neg = (c >> (fmt.bits - 1)) & 1 == 1
+    mag = torch.where(neg, 256 - c, c) if fmt.twos else c & ((1 << (fmt.bits - 1)) - 1)
     field, frac = mag >> fmt.man, mag & ((1 << fmt.man) - 1)
     normal = field > 0
     sig = frac + (normal.int() << fmt.man)
@@ -88,7 +92,7 @@ def mx_decode(codes, scales, fmt):
     v = sig * step
     if fmt is MXFP8:
         v = torch.where(mag == 0x7F, torch.nan, v)
-    v = torch.where((c >> (fmt.bits - 1)) & 1 == 1, -v, v)
+    v = torch.where(neg, -v, v)
     v = torch.where(s == 255, torch.nan, v)
     return v.flatten(-2), step.flatten(-2)
 
