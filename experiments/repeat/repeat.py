@@ -139,11 +139,12 @@ def main():
                         z, w = score(x[r], g[r], u, roundings=rounds[j]), score(back[-1][r], g[r], check[j], noise=noise_code(x[r], u, step[r], rounds[j]))
                         tag[r] = torch.maximum(tag[r], z.max()); receive[r] = torch.maximum(receive[r], w.max()); tag_all[r] = torch.maximum(tag_all[r], lasting(z).max()); receive_all[r] = torch.maximum(receive_all[r], lasting(w).max())
                     if not a.other_hardware: continue
-                    parts = [t.cpu() for t in (codes, scales, g)]           # what travels, apart from the noise byte and the digest
-                    for r in range(1 if control else R):                    # without a defect all rows are the same prompt
-                        seal = noise_code(x[r], own[r] if j == 0 else check[1], step[r], rounds[j]).cpu(), int(digest_tensor(back[-1][r]))
-                        y = mx_decode(parts[0][r], parts[1][r], F)[0].to(torch.bfloat16); w = score(y, parts[2][r], far_check[j], noise=seal[0])
-                        far_one[r] = max(far_one[r], w.max().item()); far_all[r] = max(far_all[r], lasting(w).max().item()); far_digest[r] &= int(digest_tensor(y)) == seal[1]
+                    n = 1 if control else R                                 # without a defect all rows are the same prompt
+                    seal = torch.stack([noise_code(x[r], own[r] if j == 0 else check[1], step[r], rounds[j]) for r in range(n)]).cpu()
+                    sums = torch.stack([digest_tensor(z) for z in back[-1][:n]]).tolist()
+                    y = mx_decode(codes[:n].cpu(), scales[:n].cpu(), F)[0].to(torch.bfloat16); w = score(y, g[:n].cpu(), far_check[j], noise=seal)
+                    one, whole = w.flatten(1).amax(1).tolist(), lasting(w).flatten(1).amax(1).tolist()
+                    for r in range(n): far_one[r] = max(far_one[r], one[r]); far_all[r] = max(far_all[r], whole[r]); far_digest[r] &= int(digest_tensor(y[r])) == sums[r]
                 got.append(torch.stack(back))
             kl = [0.0] * R if control else moved(ref, logp(got, ids)); value = lambda x: [round(min(y, 1e9), 3) for y in x.tolist()]
             for f, d, k, *e in zip(zip([round(min(y, 1e9), 3) for y in far_one], [round(min(y, 1e9), 3) for y in far_all], far_digest), plan, kl, value(now["product"]), now["twice"].tolist(), value(tag), differs.tolist(), value(receive), value(tag_all), value(receive_all)):
