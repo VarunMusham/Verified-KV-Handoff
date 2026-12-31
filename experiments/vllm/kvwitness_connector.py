@@ -6,8 +6,8 @@ kv_connector_extra_config["mode"], send the same MXINT8 payload:
     none        no check
     checksum    a digest of the payload, as serving systems do today
     kvwitness   tag check, comparison after conversion and record at the sender; value digest and tag check at the receiver
-Tags are made while each K and V projection runs and are kept in a buffer with the same slots as vLLM's paged KV memory, so they
-follow batching. A sender whose check fails publishes nothing, so the decode server finds no entry and prefills the prompt itself. A
+Tags are made while each K and V projection runs. At the end of the forward pass those of all layers move together into a buffer with
+the same slots as vLLM's paged KV memory, so they follow batching. A sender whose check fails publishes nothing, so the decode server finds no entry and prefills the prompt itself. A
 receiver reads and converts again, up to three times, and then reports the blocks to vLLM as failed.
     layers      the same, and every other linear layer of the prefill is checked
     cycle       these four, one per request and in a new order for every four requests, so that they can be compared within one server
@@ -24,13 +24,13 @@ from vllm.model_executor.layers import rotary_embedding
 
 ROOT = Path(__file__).resolve().parents[2]; sys.path[:0] = [str(ROOT / "src"), str(ROOT / "experiments" / "demo")]
 from handoff_demo import CONVERT, VALUES, corrupt_conversion, corrupt_values, draw  # noqa: E402
-from kvwitness import FORMATS, TagMaker, conversion_ok, mx_decode, mx_encode, noise_code, normalise, score, tag_vectors  # noqa: E402
+from kvwitness import FORMATS, TagMaker, conversion_ok, mx_decode, mx_encode, noise_code, score, tag_vectors  # noqa: E402
 from kvwitness import handoff  # noqa: E402
 from kvwitness.tag import apply_rope  # noqa: E402
 
 F, LIMIT, LIMIT_MX, GROUP = FORMATS["MXINT8"], 8.0, 12.0, 512
 MODES = "none", "checksum", "kvwitness", "layers"
-STATE = dict(on=False, layers=False, buffer=None, worst=None, plan=None)
+STATE = dict(on=False, layers=False, buffer=None, worst=None, plan=None, pending=[], slots=None, eps=None)
 kernel = torch.compile(handoff.sum_words, dynamic=True)
 digest_tensor = lambda *x: handoff.digest_tensor(*x, kernel=kernel)
 f_check = torch.compile(lambda x, t, w, r=2: score(x, t, w, roundings=r).amax())
@@ -63,22 +63,30 @@ def _wrap_linear(cls):
         if not STATE["on"]: return result
         if isinstance(self, vllm_linear.QKVParallelLinear):
             H, D = self.num_kv_heads, self.v_head_size; q = out.shape[-1] - 2 * H * D
-            if not hasattr(self, "kvw"):
-                bias = getattr(self, "bias", None); part = lambda a, b, n, gain=None: TagMaker(self.weight[a:b], None if bias is None else bias[a:b], n, gain)
-                norm = self.__dict__.get("key_norm"); self.kvw = part(q, None, 2 * H) if norm is None else (part(q, q + H * D, H, norm.weight), part(q + H * D, None, H))
-                self.kvw_index = int(self.prefix.split("layers.")[1].split(".")[0])
             norm = self.__dict__.get("key_norm")
-            if norm is None: tags = self.kvw(input_)
-            else: tags = torch.cat((normalise(self.kvw[0](input_), out[:, q:q + H * D].unflatten(-1, (H, D)).transpose(0, 1), norm.variance_epsilon), self.kvw[1](input_)))
-            tags = tags.transpose(0, 1)                                     # [tokens, 2H, 2]
-            context = get_forward_context().attn_metadata; name = next(n for n in context if f"layers.{self.kvw_index}." in n)
-            if STATE["buffer"] is not None: STATE["buffer"][self.kvw_index][context[name].slot_mapping[: tags.shape[0]]] = tags
+            if not hasattr(self, "kvw"):
+                bias = getattr(self, "bias", None); gain = None if norm is None else torch.cat((norm.weight.float().expand(H, D), torch.ones(H, D, device=out.device)))
+                self.kvw = TagMaker(self.weight[q:], None if bias is None else bias[q:], 2 * H, gain); self.kvw_index = int(self.prefix.split("layers.")[1].split(".")[0])
+            if self.kvw_index == 0:
+                context = get_forward_context().attn_metadata; STATE.update(pending=[], slots=next(iter(context.values())).slot_mapping[: out.shape[0]], eps=None if norm is None else norm.variance_epsilon)
+            if STATE["buffer"] is not None: STATE["pending"].append((self.kvw(input_), None if norm is None else key_length(out[:, q:q + H * D].unflatten(-1, (H, D)))))
         if STATE["layers"] and out.shape[-1] % GROUP == 0:
             if not hasattr(self, "kvw_all"): bias = getattr(self, "bias", None); self.kvw_all = TagMaker(self.weight, bias, out.shape[-1] // GROUP)
             z = f_check(out.unflatten(-1, (-1, GROUP)), self.kvw_all(input_).transpose(0, 1), tag_vectors(GROUP, out.device))
             STATE["worst"] = z if STATE["worst"] is None else torch.maximum(STATE["worst"], z)
         return result
     cls.forward = forward
+
+
+def key_length(raw): return torch.linalg.vector_norm(raw, dim=-1, dtype=torch.float32)   # [T, H, D] -> [T, H]
+
+
+def finish_tags(pending, eps, dim):
+    """Tags of all layers, [L, T, 2H, 2], from what each projection left behind. Keys that were normalised are scaled here, once for all layers."""
+    tags = torch.stack([t for t, _ in pending]).transpose(1, 2)
+    if eps is not None:
+        length = torch.stack([n for _, n in pending]); H = length.shape[-1]; tags[:, :, :H] *= torch.rsqrt(length.square() / dim + eps).unsqueeze(-1)
+    return tags
 
 
 def _wrap_attention(cls):
@@ -132,7 +140,7 @@ class KVWitnessConnector(ExampleConnector):
         self.room = (len(self.kv) * 2 * H * (D + D // 32 * 4 + 9) * get("tokens", 0) // 4096 + 2) * 4096; self.roundings = 4 if "Qwen3" in str(self._vllm_config.model_config.architectures) else 2, 2
         if self.producer: os.makedirs(os.path.dirname(pool), exist_ok=True)
         self.pool = open_pool(pool, self.room * get("slots", 0) if self.producer else None)
-        if self.producer: n = self.kv[0].shape[0] * self._block_size; STATE["buffer"] = [torch.zeros(n, 2 * self.layout()[0], 2, device=x.device) for x in self.kv]
+        if self.producer: n = self.kv[0].shape[0] * self._block_size; STATE["buffer"] = torch.zeros(len(self.kv), n, 2 * H, 2, device=self.kv[0].device)
 
         if self.producer and self.fault == "project": STATE["plan"] = self.draw()
 
@@ -154,6 +162,7 @@ class KVWitnessConnector(ExampleConnector):
     def save_kv_layer(self, layer_name, kv_layer, attn_metadata, **kwargs): return
 
     def wait_for_save(self):
+        if STATE["pending"]: STATE["buffer"][:, STATE["slots"]] = finish_tags(STATE["pending"], STATE["eps"], self.layout()[1]); STATE["pending"] = []
         meta = self._get_connector_metadata(); jobs = [r for r in meta.requests if r.is_store]
         for r in jobs if self.producer else (): self.send(r)
 
@@ -167,7 +176,7 @@ class KVWitnessConnector(ExampleConnector):
         kv = self.gather(b, o); self.clock(t, "gather"); f = self.draw() if self.fault == "encode" else STATE["plan"]
         ok, tags, noise, value, checked = True, None, None, None, STATE["on"]
         if checked:
-            tags = torch.stack([x[slots] for x in STATE["buffer"]]).permute(0, 2, 1, 3); tags = torch.stack(tags.chunk(2, 1))     # [K/V, L, H, T, 2]
+            tags = STATE["buffer"][:, slots].permute(0, 2, 1, 3); tags = torch.stack(tags.chunk(2, 1))     # [K/V, L, H, T, 2]
             w = self.checks(kv.shape[3], kv.shape[4], kv.device); z = torch.stack([f_check(kv[j], tags[j], w[j], self.roundings[j]) for j in (0, 1)]); self.clock(t, "tag_check")
         codes, scales = f_encode(kv); self.clock(t, "encode")
         if self.fault == "encode": at = f["kv"], f["layer"], f["head"], slice(f["token"], f["token"] + 32); codes, scales = codes.clone(), scales.clone(); corrupt_conversion(codes[at], scales[at], f)
