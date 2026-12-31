@@ -73,7 +73,7 @@ result folder of each, are listed in [docs/results.md](docs/results.md#where-eac
 | `src/kvwitness/` | Library: MX formats, tags, seal and unseal |
 | `tests/` | Unit tests |
 | `experiments/` | `chain` (main experiment), `repeat` (lasting defects), `vllm` (connector, cost and faults), `baselines` (cost of separate checks), `format` (choice of payload format), and `faults.py` (the injected faults) |
-| `results/` | Measured results by experiment and model. Each file names the commit that made it |
+| `results/` | Measured results by experiment and model. Except for the vLLM runs, each file names the commit that made it |
 | `scripts/` | Set-up and run scripts for the GPU server |
 | `paper/`, `poster/` | The finished PDFs, and `make_numbers.py` |
 | `docs/` | Results in detail, and related work |
