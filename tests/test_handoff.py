@@ -127,6 +127,14 @@ def test_noise_byte_never_raises_the_score(kv, fmt):
     assert (sealed <= own * 1.02).all() and (sealed >= own * 0.6).all()
 
 
+def test_keys_and_values_can_share_one_tag_maker():
+    """One product for both, with a gain for each head, gives the tags of two separate makers."""
+    torch.manual_seed(2); H, D, hidden = 4, 128, 256; w, b = torch.randn(2 * H * D, hidden), torch.randn(2 * H * D); x = torch.randn(16, hidden); gain = 1 + torch.rand(D)
+    both = TagMaker(w, b, 2 * H, torch.cat((gain.expand(H, D), torch.ones(H, D))))(x)
+    apart = torch.cat((TagMaker(w[:H * D], b[:H * D], H, gain)(x), TagMaker(w[H * D:], b[H * D:], H)(x)))
+    assert torch.allclose(both, apart, rtol=1e-4, atol=1e-3)
+
+
 def test_tag_follows_a_key_norm(kv):
     """Qwen3 applies RMSNorm to each head's keys between the projection and RoPE."""
     torch.manual_seed(1); H, D, hidden, T = 4, 128, 256, 64

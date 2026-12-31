@@ -48,19 +48,20 @@ def rope_check_vectors(cos, sin):
 class TagMaker:
     """Computes tags for one K or V projection from the projection's input.
 
-    gain: the weight of an RMSNorm that follows the projection on each head (Qwen3 normalises keys this way). The norm is
-    y -> gain * y / rms(y), so the tag is made with u * gain and must be divided by rms(y), see normalise.
+    gain: the weight of an RMSNorm that follows the projection on each head (Qwen3 normalises keys this way), [D] or
+    [n_heads, D]. The norm is y -> gain * y / rms(y), so the tag is made with u * gain and must be divided by rms(y), see
+    normalise.
     """
 
     def __init__(self, weight, bias, n_heads, gain=None):
         dim = weight.shape[0] // n_heads
-        u = tag_vectors(dim, weight.device)
+        u = tag_vectors(dim, weight.device).expand(n_heads, -1, -1)
         if gain is not None:
-            u = u * gain.detach().float()
+            u = u * gain.detach().float().expand(n_heads, dim).unsqueeze(1)
         w = weight.detach().float().view(n_heads, dim, -1)
         self.n_heads = n_heads
-        self.uw = torch.einsum("ud,hdi->hui", u, w).flatten(0, 1)            # [H*2, hidden]
-        self.ub = None if bias is None else (bias.detach().float().view(n_heads, dim) @ u.T).flatten()
+        self.uw = torch.einsum("hud,hdi->hui", u, w).flatten(0, 1)            # [H*2, hidden]
+        self.ub = None if bias is None else torch.einsum("hud,hd->hu", u, bias.detach().float().view(n_heads, dim)).flatten()
 
     def __call__(self, x):
         """x [..., T, hidden] -> tags [..., H, T, 2] in float32."""
