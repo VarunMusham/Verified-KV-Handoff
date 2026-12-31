@@ -12,13 +12,15 @@ from summarize import KL, load, seen  # noqa: E402
 spec = importlib.util.spec_from_file_location("vllm_summary", ROOT / "experiments" / "vllm" / "summarize.py"); speed = importlib.util.module_from_spec(spec); spec.loader.exec_module(speed)
 MODELS = dict(Qwen="Qwen2.5-7B", QwenBig="Qwen2.5-14B", QwenNew="Qwen3-8B", Mistral="Mistral-7B-v0.1", Falcon="Falcon3-7B-Base")
 SITES = dict(Project="project", Repeat="project_tag", Rope="rope", Store="store", Encode="encode", Decode="decode", Other="upstream")
+SERVED = "Qwen2.5-7B", "Qwen3-8B"      # models with further runs inside vLLM
 CHAIN = ("project", "project_tag", "rope", "store", "encode", "decode")
-PARTIAL = "--partial" in sys.argv; out = {}
+FORMAT = "MXINT8"; PARTIAL = "--partial" in sys.argv; out = {}
 num = lambda n: f"{n:,}".replace(",", "{,}")
 
 
 def pct(a, b):
     """One decimal, and never 100 or 0 unless it is exactly that."""
+    if not b and PARTIAL: return "TBD"
     p = 100 * a / b; return f"{p:.0f}" if a in (0, b) else f"{min(max(p, 0.1), 99.9):.1f}"
 
 
@@ -32,7 +34,7 @@ def files(*p):
 # Faults at every step of a real prefill
 every = []
 for k, m in MODELS.items():
-    for p in files(R / "chain" / f"{m}_mi300x_MXFP8_p1024.json"):
+    for p in files(R / "chain" / f"{m}_mi300x_{FORMAT}_p1024.json"):
         d, rows = load(p); rows = [r | dict(model=k) for r in rows]; every += rows; hurt = [r | seen(r) for r in rows if r["damaging"] and r["site"] in CHAIN]
         out[f"{k}ChainN"], out[f"{k}ChainAbft"], out[f"{k}ChainCaught"] = num(len(hurt)), pct(sum(r["abft"] for r in hurt), len(hurt)), pct(sum(r["kvwitness"] for r in hurt), len(hurt)); out.setdefault("Prompts", 0); out["Prompts"] = max(out["Prompts"], len(d["clean"]))
 every = [r | seen(r) for r in every]; hurt = [r for r in every if r["damaging"]]
@@ -46,6 +48,7 @@ for c, key in dict(Abft="abft", Simple="simple", Kvw="kvwitness", End="tag_end")
 out["FirstN"], out["FirstKvw"] = num(len(first)), pct(sum(r["kvwitness"] for r in first), len(first))
 slip = [r for r in every if r["site"] in CHAIN and r["changed"] and not r["kvwitness"]]; ctrl = [r for r in every if r["site"] == "ulp"]
 for k, x in dict(Slip=slip, Control=ctrl).items():
+    if not x and PARTIAL: continue
     byp = {}
     for r in x: byp.setdefault((r["model"], r["prompt"]), []).append(r["damaging"])
     g = random.Random(0); parts = list(byp.values()); boot = sorted(100 * sum(map(sum, s)) / sum(map(len, s)) for s in (g.choices(parts, k=len(parts)) for _ in range(1000)))    # resample prompts
@@ -63,26 +66,44 @@ if plain:
     (out["SendLow"], out["SendHigh"]), (out["ShareLow"], out["ShareHigh"]), (out["RecvLow"], out["RecvHigh"]) = span(sender.values()), span(share.values()), span(receiver.values())
     out["LayersLow"], out["LayersHigh"] = span([100 * layers[k] / plain[k] for k in plain], ".0f")
 for t, name in ((512, "Short"), (8192, "Long")):
-    b = R / "vllm" / f"Qwen2.5-7B_t{t}"
-    if len(files(f"{b}_plain.json", f"{b}_prefill.json")) == 2: out[name + "Share"] = f"{100 * speed.paired(f'{b}_prefill.json')['kvwitness'][0] / json.load(open(f'{b}_plain.json'))['median_ms']:.1f}"
+    x = []
+    for b in (R / "vllm" / f"{m}_t{t}" for m in SERVED):
+        if len(files(f"{b}_plain.json", f"{b}_prefill.json")) == 2: x.append(100 * speed.paired(f"{b}_prefill.json")["kvwitness"][0] / json.load(open(f"{b}_plain.json"))["median_ms"])
+    if x: out[name + "ShareLow"], out[name + "ShareHigh"] = span(x, ".0f")
 twice = [json.load(open(p))["median_ms"] for p in files(*(R / "baselines" / f"{m}_mi300x_recompute_t2048.json" for m in MODELS.values()))]
 if twice: (out["TwiceLow"], out["TwiceHigh"]), (out["TagLow"], out["TagHigh"]) = span([t["recompute"] for t in twice]), span([t["tag"] for t in twice])
 
 # Faults inside vLLM
-n = {}
-for m in ("Qwen2.5-7B", "Qwen3-8B"):
+n, text = {}, dict(Open=0, Kvw=0, N=0, Passed=0, Back=0)
+for m in SERVED:
     for f in ("project", "encode", "decode", "clean"):
         side = "decode" if f == "decode" else "prefill"
         for p in files(R / "vllm" / f"{m}_faults_kvwitness_{f}_{side}.json.steps"):
             e = [json.loads(l) for l in open(p)]; e = [x for x in e if x.get("event") and not x.get("attempt")][8:]; a, b = n.get(f, (0, 0)); n[f] = a + sum(not x["ok"] for x in e), b + len(e)
+    # The text that followed. A handoff that was refused must give what a prefill without any handoff gives, all others what a clean handoff gives.
+    b = R / "vllm" / f"{m}_faults"; read = lambda p: json.load(open(f"{b}_{p}.json"))["outputs"]
+    if len(files(*(f"{b}_{k}_{f}_decode.json" for k in ("none", "kvwitness") for f in ("clean", "project", "encode", "decode")), f"{b}_none_clean_prefill.json")) < 9: continue
+    good = dict(none=read("none_clean_decode"), kvwitness=read("kvwitness_clean_decode"))
+    for f in ("project", "encode", "decode"):
+        sent = [x for x in map(json.loads, open(f"{b}_kvwitness_{f}_prefill.json.steps")) if x.get("event") == "send"][8:]; a, c = read(f"none_{f}_decode"), read(f"kvwitness_{f}_decode"); first = read("none_clean_prefill"); assert len(sent) == len(a) == len(c)
+        text["N"] += len(a); text["Open"] += sum(x != y for x, y in zip(a, good["none"]))
+        wrong = [x != (y if s["ok"] else z) for x, y, z, s in zip(c, good["kvwitness"], first, sent)]; text["Kvw"] += sum(wrong)
+        if f == "project": text["Passed"] += sum(s["ok"] for s in sent); text["Back"] += sum(w for w, s in zip(wrong, sent) if s["ok"])
+if text["N"]: out |= {f"Text{k}": num(v) for k, v in text.items()}
 for f, (a, b) in n.items(): out[f"Serve{f.title()}Caught"], out[f"Serve{f.title()}N"] = num(a), num(b)
+
+# What the payload format does to fault-free output: share of prompts whose next distribution moves by more than 0.01
+shift = {p.name[:-len("_mi300x.json")]: 100 * json.load(open(p))["formats"][FORMAT]["above_001"] for p in files(*(R / "format" / f"{m}_mi300x.json" for m in MODELS.values()))}
+if len(shift) == 5: out["FormatWorst"] = f"{shift.pop(MODELS['Qwen']):.0f}"; out["FormatRest"] = f"{max(shift.values()):.1f}"
 
 # Clean runs
 clean = [json.load(open(p)) for p in files(*(R / "clean" / f"{m}_mi300x.json" for m in MODELS.values()))]
-if clean:
+if len(clean) == len(MODELS):
     limit = lambda k: 8 if k.startswith(("BF16", "layer")) else 12
     out["CleanBillions"] = f"{sum(v for d in clean for v in d['checks'].values()) / 1e9:.1f}"; out["CleanAlarms"] = num(sum(sum(h[limit(k) * 10:]) for d in clean for k, h in d["histogram"].items()))
-    for name, start in dict(BF="BF16", MX="MXFP8", Layer="layer").items(): out["CleanMax" + name] = f"{max(v['score'] for d in clean for k, v in d['highest'].items() if k.startswith(start)):.1f}"
+    for name, start in dict(BF="BF16", MX=FORMAT, Layer="layer").items():
+        top = [v["score"] for d in clean for k, v in d["highest"].items() if k.startswith(start)]
+        if top or not PARTIAL: out["CleanMax" + name] = f"{max(top):.1f}"
 
 contact = ROOT / "paper" / "contact.txt"                                     # local file, not in the repository
 out["Contact"] = contact.read_text(encoding="utf-8").strip() if contact.exists() else ""

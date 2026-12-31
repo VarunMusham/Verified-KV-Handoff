@@ -10,6 +10,7 @@ Work in progress for the 2027 OCP Future Technologies Symposium.
 | `tests/` | Unit tests |
 | `experiments/chain/` | Main experiment: one fault at any step of a real prefill, judged against fault-free reruns, and scores of clean runs |
 | `experiments/vllm/` | KVWitness as a KV connector for vLLM: cost, and faults in a running prefill and decode pair |
+| `experiments/format/` | Effect of each MX format on fault-free output, used to choose the payload format |
 | `experiments/baselines/` | Cost of running the projection twice |
 | `experiments/gate/`, `coverage/`, `spread/`, `overhead/`, `demo/` | Earlier experiments, kept as they were run. The main experiment replaces their results |
 | `results/` | Measured results, by experiment, model and hardware |
