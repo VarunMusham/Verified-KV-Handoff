@@ -34,7 +34,7 @@ DEV = "cuda" if torch.cuda.is_available() else "cpu"
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen2.5-7B"); ap.add_argument("--prompt", type=int, default=1024); ap.add_argument("--cont", type=int, default=24)
 ap.add_argument("--prompts", type=int, default=100); ap.add_argument("--groups", type=int, default=6); ap.add_argument("--seed", type=int, default=0)
-ap.add_argument("--format", default="MXFP8", choices=[f for f in FORMATS])
+ap.add_argument("--format", default="MXINT8", choices=[f for f in FORMATS])
 a = ap.parse_args(); P, F, GROUP, RERUNS = a.prompt, FORMATS[a.format], 512, (1, 2, 3, 5, 8)
 LAST = VALUES[:1] + VALUES[2:] + ("scale_bit",)
 ROWS = [(s, k) for s in ("upstream", "project", "project_tag", "rope", "store") for k in VALUES if (s, k) != ("project_tag", "stale")]

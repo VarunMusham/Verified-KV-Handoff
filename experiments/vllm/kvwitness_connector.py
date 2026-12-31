@@ -2,7 +2,7 @@
 
 It extends vLLM's own ExampleConnector, which decides what to store and load, and replaces how. The bytes go through one pool of
 shared memory that both servers register with the GPU, so that they are copied by its DMA engines, as a network card would. Modes, set by
-kv_connector_extra_config["mode"], send the same MXFP8 payload:
+kv_connector_extra_config["mode"], send the same MXINT8 payload:
     none        no check
     checksum    a digest of the payload, as serving systems do today
     kvwitness   tag check, comparison after conversion and record at the sender; value digest and tag check at the receiver
@@ -28,7 +28,7 @@ from kvwitness import FORMATS, TagMaker, conversion_ok, mx_decode, mx_encode, no
 from kvwitness import handoff  # noqa: E402
 from kvwitness.tag import apply_rope  # noqa: E402
 
-F, LIMIT, LIMIT_MX, GROUP = FORMATS["MXFP8"], 8.0, 12.0, 512
+F, LIMIT, LIMIT_MX, GROUP = FORMATS["MXINT8"], 8.0, 12.0, 512
 MODES = "none", "checksum", "kvwitness", "layers"
 STATE = dict(on=False, layers=False, buffer=None, worst=None, plan=None)
 kernel = torch.compile(handoff.sum_words, dynamic=True)

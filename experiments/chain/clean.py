@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from kvwitness import FORMATS, TagMaker, mx_decode, mx_encode, noise_code, normalise, rope_check_vectors, score, tag_vectors  # noqa: E402
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--model", default="Qwen/Qwen2.5-7B"); ap.add_argument("--tokens", type=int, nargs="+", default=[1024, 4000, 8000]); ap.add_argument("--formats", nargs="+", default=["MXFP8", "MXFP6", "MXFP4"])
+ap.add_argument("--model", default="Qwen/Qwen2.5-7B"); ap.add_argument("--tokens", type=int, nargs="+", default=[1024, 4000, 8000]); ap.add_argument("--formats", nargs="+", default=["MXINT8", "MXFP8", "MXFP6", "MXFP4"])
 a = ap.parse_args(); DEV, GROUP, BINS = "cuda" if torch.cuda.is_available() else "cpu", 512, 400
 
 
