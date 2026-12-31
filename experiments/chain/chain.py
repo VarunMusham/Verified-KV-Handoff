@@ -35,6 +35,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen2.5-7B"); ap.add_argument("--prompt", type=int, default=1024); ap.add_argument("--cont", type=int, default=24)
 ap.add_argument("--prompts", type=int, default=100); ap.add_argument("--groups", type=int, default=6); ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--format", default="MXINT8", choices=[f for f in FORMATS])
+ap.add_argument("--parts", type=int, default=1, help="measure the damage of a batch in so many parts, to save memory; reference and faulty rows are split alike")
 ap.add_argument("--rescore", help="an earlier result file: inject the same faults, compute only the checks of the K and V path again and take the rest from the file")
 a = ap.parse_args(); P, F, GROUP, RERUNS = a.prompt, FORMATS[a.format], 512, (1, 2, 3, 5, 8)
 LAST = VALUES[:1] + VALUES[2:] + ("scale_bit",)
@@ -125,6 +126,10 @@ def main():
     if before: assert (before["model"], before["format"], before["prompt"], before["seed"], before["rows_per_batch"]) == (a.model, a.format, P, a.seed, R); SOURCE["rescored_from"] = before["commit"]
 
     def logp(kv, ids):
+        n = kv[0].shape[1]; step = -(-R // a.parts)
+        return torch.cat([logp_part([x[:, i:i + step] for x in kv], ids) for i in range(0, n, step)])
+
+    def logp_part(kv, ids):
         k = DynamicCache(); n = kv[0].shape[1]
         for l in range(L): k.update(kv[0][l].float(), kv[1][l].float(), l)
         return exact(ids[P:][None].expand(n, -1), past_key_values=k, position_ids=torch.arange(P, P + a.cont, device=DEV)[None].expand(n, -1)).logits.log_softmax(-1)
@@ -202,7 +207,7 @@ got_clean = lambda x: mx_decode(*mx_encode(x, F), F)[0].to(torch.bfloat16)
 
 def save(rows, clean_rows):
     d = ROOT / "results" / "chain"; d.mkdir(parents=True, exist_ok=True); keys = list(rows[0]) if rows else []
-    out = dict(commit=COMMIT, **SOURCE, model=a.model, format=a.format, prompt=P, continuation=a.cont, seed=a.seed, rows_per_batch=R, reruns=RERUNS,
+    out = dict(commit=COMMIT, **SOURCE, model=a.model, format=a.format, prompt=P, continuation=a.cont, seed=a.seed, rows_per_batch=R, parts=a.parts, reruns=RERUNS,
                hardware=torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu", clean=clean_rows, columns=keys, rows=[[r[k] for k in keys] for r in rows])
     (d / f"{a.model.split('/')[-1]}_{'mi300x' if DEV == 'cuda' else 'cpu'}_{a.format}_p{P}{f'_seed{a.seed}' if a.seed else ''}.json").write_text(json.dumps(out) + "\n", newline="\n")
 
