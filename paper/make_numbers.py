@@ -102,8 +102,8 @@ shift = {p.name[:-len("_mi300x.json")]: 100 * json.load(open(p))["formats"][FORM
 if len(shift) == 5: out["FormatWorst"] = f"{shift.pop(MODELS['Qwen']):.0f}"; out["FormatRest"] = f"{max(shift.values()):.1f}"
 
 # Clean runs
-clean = [json.load(open(p)) for p in files(*(R / "clean" / f"{m}_mi300x.json" for m in MODELS.values()))]
-if len(clean) == len(MODELS):
+clean = [json.load(open(p)) for p in files(*(R / "clean" / f"{m}_mi300x{text}.json" for m in MODELS.values() for text in ("", "_fresh")))]    # the default text, and text that no earlier run had touched
+if len(clean) == 2 * len(MODELS):
     limit = lambda k: 8 if k.startswith(("BF16", "layer")) else 12
     out["CleanBillions"] = f"{sum(v for d in clean for v in d['checks'].values()) / 1e9:.1f}"; out["CleanAlarms"] = num(sum(sum(h[limit(k) * 10:]) for d in clean for k, h in d["histogram"].items()))
     for name, start in dict(BF="BF16", MX=FORMAT, Layer="layer").items():
