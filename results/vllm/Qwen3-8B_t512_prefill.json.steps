@@ -1,0 +1,88 @@
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [3.2637782096862793, 1.0, 1.0, 2.505011796951294, 2.897648811340332], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.711250066757202, 1.0, 1.0, 2.7688207626342773], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.518324851989746, 1.0, 1.0, 2.468031406402588], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.728053569793701, 1.0, 1.0, 2.4321165084838867, 2.955195188522339], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.700561761856079, 1.0, 1.0, 2.7488296031951904, 3.269263744354248], "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.7059097290039062, 1.0, 1.0, 2.497697114944458], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.557917356491089, 1.0, 1.0, 2.53591251373291], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.6209540367126465, 1.0, 1.0, 2.663426637649536, 3.2100770473480225], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.8222098350524902, 1.0, 1.0, 2.7714574337005615, 2.840095043182373], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.8507235050201416, 1.0, 1.0, 2.4710755348205566], "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.8457043170928955, 1.0, 1.0, 2.5650417804718018], "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.625777244567871, 1.0, 1.0, 2.712519884109497, 3.036001443862915], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.5947988033294678, 1.0, 1.0, 2.5662648677825928], "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.9000613689422607, 1.0, 1.0, 2.681662082672119, 2.8964343070983887], "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.746185302734375, 1.0, 1.0, 2.6946287155151367], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.645817995071411, 1.0, 1.0, 2.5117764472961426, 2.7279467582702637], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.5302467346191406, 1.0, 1.0, 2.47605037689209, 2.8810489177703857], "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.665278196334839, 1.0, 1.0, 2.5030436515808105], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.791908025741577, 1.0, 1.0, 2.5366721153259277, 3.1457250118255615], "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.688094139099121, 1.0, 1.0, 2.6188716888427734], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.978071928024292, 1.0, 1.0, 2.576805591583252], "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.686279535293579, 1.0, 1.0, 2.5767123699188232, 3.3389580249786377], "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.6964235305786133, 1.0, 1.0, 2.675668716430664, 2.8880715370178223], "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.6691837310791016, 1.0, 1.0, 2.414536952972412], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.593209743499756, 1.0, 1.0, 2.4923648834228516, 3.0086309909820557], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.6988089084625244, 1.0, 1.0, 2.5135226249694824], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.6252121925354004, 1.0, 1.0, 2.624753952026367], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.775059461593628, 1.0, 1.0, 2.971022605895996, 2.855531692504883], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.764902353286743, 1.0, 1.0, 2.504117965698242], "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.946397542953491, 1.0, 1.0, 2.8691258430480957, 2.8638975620269775], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.7928457260131836, 1.0, 1.0, 2.6146891117095947], "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.579392671585083, 1.0, 1.0, 2.617673397064209, 3.242759943008423], "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.7138783931732178, 1.0, 1.0, 2.5934271812438965], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.775822639465332, 1.0, 1.0, 2.6009764671325684, 3.0710108280181885], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.771246910095215, 1.0, 1.0, 2.5794827938079834, 2.868248462677002], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.566318988800049, 1.0, 1.0, 2.561734437942505], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.918264865875244, 1.0, 1.0, 2.4474949836730957, 2.9061782360076904], "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.7765755653381348, 1.0, 1.0, 2.6034743785858154], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.669604778289795, 1.0, 1.0, 2.5704197883605957], "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.6597652435302734, 1.0, 1.0, 2.526259183883667, 3.332359552383423], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.8060054779052734, 1.0, 1.0, 2.443269968032837, 3.1170578002929688], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.739502429962158, 1.0, 1.0, 2.695312738418579], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "layers", "fault": null, "tokens": 448, "ok": true, "scores": [2.7022781372070312, 1.0, 1.0, 2.824287176132202, 3.02972149848938], "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 448, "ok": true, "scores": [2.8889360427856445, 1.0, 1.0, 2.6192712783813477], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 448, "ok": true, "scores": null, "ms": {}}
