@@ -1,6 +1,0 @@
-== 00:39:34 Qwen/Qwen3-8B
-prompt 0, 43s
-prompt 5, 238s
-prompt 10, 433s
-prompt 15, 657s
-prompt 20, 958s

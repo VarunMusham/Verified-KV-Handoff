@@ -4,37 +4,52 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
-# large or regenerable tensors
-capture.pt
-# text extracted from third-party papers; rebuild with scripts/fetch_corpus.sh
-corpus.txt
-# LaTeX build products
-paper/build/
-poster/build/
-submission/build/
-*.aux
-*.bbl
-*.blg
-*.fls
-*.fdb_latexmk
-*.synctex.gz
-# Vivado
-*.jou
-.Xil/
-# credentials
 .env
 *.pem
 id_*
-# submission portal text, kept local
-docs/submission_portal.txt
-docs/submission-portal.md
-# files from OCP, kept local
-docs/2027-OCP-EMEA-FTS-Poster-Template.pptx
-paper/numbers.tex
-# contact emails, printed on the paper and poster only
-paper/contact.txt
-# notes, kept local
-reviews/
+
+# text from third parties: rebuild with scripts/fetch_corpus.sh and data/build_prompts.py
+data/corpus.txt
 data/prompts.json
-# superseded droplet results, kept local
-archive/
+
+# paper and poster: only the finished PDFs and the script that computes the numbers
+/paper/*
+!/paper/make_numbers.py
+!/paper/KVWitness-paper.pdf
+/poster/*
+!/poster/KVWitness-poster.pdf
+
+# files from OCP, the submission form and working notes, kept local
+/docs/*
+!/docs/results.md
+!/docs/related-work.md
+/submission/
+/reviews/
+/archive/
+
+# early experiments that the main ones replaced, kept local
+/experiments/gate/
+/experiments/coverage/
+/experiments/spread/
+/experiments/overhead/
+/experiments/demo/
+/results/gate/
+/results/coverage/
+/results/clean_scores/
+/results/spread/
+/results/overhead/
+/results/demo/
+/results/uniform_tags/
+/results/pilots/
+/results/logs/
+/scripts/droplet/demo.sh
+/scripts/droplet/final.sh
+/scripts/droplet/fixed_limits.sh
+/scripts/droplet/gate.sh
+/scripts/droplet/more_faults.sh
+/scripts/droplet/session.sh
+/scripts/droplet/signed_tags.sh
+/scripts/droplet/signed_tags_2.sh
+/scripts/droplet/signed_tags_3.sh
+/scripts/droplet/spread.sh
+/scripts/droplet/vllm.sh

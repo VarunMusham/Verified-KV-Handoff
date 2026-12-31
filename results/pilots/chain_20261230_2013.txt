@@ -1,2 +1,0 @@
-== 20:13:58 Qwen/Qwen2.5-7B
-prompt 0, 67s
