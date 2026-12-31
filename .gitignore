@@ -36,3 +36,5 @@ paper/contact.txt
 # notes, kept local
 reviews/
 data/prompts.json
+# superseded droplet results, kept local
+archive/
