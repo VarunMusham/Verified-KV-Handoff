@@ -32,6 +32,7 @@ ap.add_argument("--model", default="Qwen/Qwen2.5-0.5B"); ap.add_argument("--prom
 ap.add_argument("--prompts", type=int, default=40); ap.add_argument("--each", type=int, default=6); ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--skip", type=int, default=0, help="leave out so many prompts, for a run on text that earlier runs did not use")
 ap.add_argument("--other-hardware", action="store_true", help="the receiver also runs on the CPU, with a position table made there")
+ap.add_argument("--simple", action="store_true", help="also range, zero count and norm at both servers, with ranges from 20 other prompts")
 ap.add_argument("--layers", type=int, help="keep only the first layers, to test this script; nothing is saved")
 a = ap.parse_args(); P, F, RERUNS, R = a.prompt, FORMATS["MXINT8"], (1, 2, 3, 5, 8), len(KINDS) * a.each
 
@@ -39,14 +40,14 @@ a = ap.parse_args(); P, F, RERUNS, R = a.prompt, FORMATS["MXINT8"], (1, 2, 3, 5,
 def prompts():
     tok = AutoTokenizer.from_pretrained(a.model); need = P + a.cont; path = ROOT / "data" / "prompts.json"
     if not path.exists():
-        ids = tok((ROOT / "data" / "corpus.txt").read_text(encoding="utf-8", errors="ignore"), return_tensors="pt").input_ids[0]; return [("corpus", x.to(DEV)) for x in ids[: len(ids) // need * need].view(-1, need)[: a.prompts]]
+        ids = tok((ROOT / "data" / "corpus.txt").read_text(encoding="utf-8", errors="ignore"), return_tensors="pt").input_ids[0]; out = [("corpus", x.to(DEV)) for x in ids[: len(ids) // need * need].view(-1, need)]; return out[: a.prompts], out[-3:]
     sets, out = json.loads(path.read_text(encoding="utf-8")), []
     for i in range(max(map(len, sets.values()))):
         for name, texts in sets.items():
             if i < len(texts):
                 ids = tok(texts[i], return_tensors="pt").input_ids[0]
                 if len(ids) >= need: out.append((name, ids[:need].to(DEV)))
-    return out[a.skip: a.skip + a.prompts]
+    return (out[a.skip: a.skip + a.prompts], out[-20:]) if a.simple else (out[a.skip: a.skip + a.prompts], [])
 
 
 def cpu_name():
@@ -113,8 +114,22 @@ def main():
         return torch.cat(out)
 
     def moved(ref, x): return torch.nan_to_num((ref.exp() * (ref - x)).sum(-1).amax(-1), nan=1e9, posinf=1e9).tolist()
-    trip = lambda kv: [layerwise(convert, x) for x in kv]; rows, clean, t0 = [], [], time.time()
-    for s, (domain, ids) in enumerate(prompts()):
+    trip = lambda kv: [layerwise(convert, x) for x in kv]; rows, clean, t0 = [], [], time.time(); test, others = prompts(); assert len(test) == a.prompts or a.layers
+    look = lambda x: (x.float().abs().amax(-1), (x == 0).sum(-1).float(), x.float().norm(dim=-1))                          # [B, H, P] each, as in chain.py
+    big = lambda x: x.nan_to_num(nan=1e9, posinf=1e9).flatten(1).amax(1)
+    if a.simple:                                                             # the normal range of each head, at the sender (BF16) and at the receiver (converted)
+        normal = {}
+        for _, ids in others:
+            kv = prefill(ids, 1)
+            for j in (0, 1):
+                for l in range(L):
+                    for side, x in enumerate((kv[j][l], convert(kv[j][l]))):
+                        pk, _, n = look(x[:1]); new = pk.amax((0, 2)), n.amax((0, 2)), n.amin((0, 2)); q = normal.get((side, j, l), new); normal[side, j, l] = torch.maximum(q[0], new[0]), torch.maximum(q[1], new[1]), torch.minimum(q[2], new[2])
+    def simple(x, side, j, l):
+        """How far range, zero count and norm leave their normal range, [R, 3]. Limits are chosen afterwards."""
+        (pk, z, n), (hp, hn, ln) = look(x), (y[None, :, None] for y in normal[side, j, l])
+        return torch.stack((big(pk / hp), big(z), torch.maximum(big(n / hn), big(ln / n.clamp_min(1e-9)))), -1)
+    for s, (domain, ids) in enumerate(test):
         ref = logp(trip(prefill(ids, R)), ids); floor = [moved(ref[:1], logp(trip(prefill(ids, n)), ids)[:1])[0] for n in RERUNS]; clean.append(dict(prompt=s, domain=domain, reruns=floor))
         for control in (True, False):                                        # the same harness without a defect must raise no alarm
             plan, cos, sin = [], *(x.expand(R, -1, -1).clone() for x in table)
@@ -130,6 +145,7 @@ def main():
             far_one, far_all, far_digest = [0.0] * R, [0.0] * R, [True] * R
             differs, got = torch.zeros(R, dtype=torch.bool, device=DEV), []
             own = [rope_check_vectors(x.float(), y.float()) / (x.float() ** 2 + y.float() ** 2)[:, None] for x, y in zip(cos, sin)]     # each sender knows only its own table
+            ratio = torch.zeros(2, R, 3, device=DEV)
             for j in (0, 1):
                 back = []
                 for l in range(L):
@@ -138,6 +154,7 @@ def main():
                         u = own[r] if j == 0 else check[1]
                         z, w = score(x[r], g[r], u, roundings=rounds[j]), score(back[-1][r], g[r], check[j], noise=noise_code(x[r], u, step[r], rounds[j]))
                         tag[r] = torch.maximum(tag[r], z.max()); receive[r] = torch.maximum(receive[r], w.max()); tag_all[r] = torch.maximum(tag_all[r], lasting(z).max()); receive_all[r] = torch.maximum(receive_all[r], lasting(w).max())
+                    if a.simple: ratio = torch.maximum(ratio, torch.stack((simple(x, 0, j, l), simple(back[-1], 1, j, l))))
                     if not a.other_hardware: continue
                     n = 1 if control else R                                 # without a defect all rows are the same prompt
                     seal = torch.stack([noise_code(x[r], own[r] if j == 0 else check[1], step[r], rounds[j]) for r in range(n)]).cpu()
@@ -149,11 +166,13 @@ def main():
             kl = [0.0] * R if control else moved(ref, logp(got, ids)); value = lambda x: [round(min(y, 1e9), 3) for y in x.tolist()]
             for f, d, k, *e in zip(zip([round(min(y, 1e9), 3) for y in far_one], [round(min(y, 1e9), 3) for y in far_all], far_digest), plan, kl, value(now["product"]), now["twice"].tolist(), value(tag), differs.tolist(), value(receive), value(tag_all), value(receive_all)):
                 rows.append(d | dict(prompt=s, kl=round(k, 6), damaging=k > max([0.01] + floor)) | dict(zip(("product", "twice", "tag", "compare", "receive", "tag_all", "receive_all"), e)) | (dict(zip(("far", "far_all", "far_digest"), f)) if a.other_hardware else {}))
+            if a.simple:
+                for r, y, z in zip(rows[-R:], ratio[0].tolist(), ratio[1].tolist()): r["simple"], r["simple_late"] = ([round(min(v, 1e9), 3) for v in q] for q in (y, z))
         print(f"prompt {s}, {time.time() - t0:.0f}s", flush=True)
     commit = ROOT / "COMMIT"; out = dict(commit=commit.read_text().strip() if commit.exists() else None, model=a.model, format="MXINT8", prompt=P, continuation=a.cont, seed=a.seed, skipped=a.skip, hardware=torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu", receiver=cpu_name() if a.other_hardware else None, clean=clean, rows=rows)
     report(rows)
     if a.layers: return
-    d = ROOT / "results" / ("other_hardware" if a.other_hardware else "repeat"); d.mkdir(parents=True, exist_ok=True); (d / f"{a.model.split('/')[-1]}_{'mi300x' if DEV == 'cuda' else 'cpu'}_p{P}{f'_seed{a.seed}' if a.seed else ''}.json").write_text(json.dumps(out) + "\n", newline="\n"); print("REPEAT_DONE", flush=True)
+    d = ROOT / "results" / ("other_hardware" if a.other_hardware else "repeat_simple" if a.simple else "repeat"); d.mkdir(parents=True, exist_ok=True); (d / f"{a.model.split('/')[-1]}_{'mi300x' if DEV == 'cuda' else 'cpu'}_p{P}{f'_seed{a.seed}' if a.seed else ''}.json").write_text(json.dumps(out) + "\n", newline="\n"); print("REPEAT_DONE", flush=True)
 
 
 def report(rows):
@@ -164,6 +183,11 @@ def report(rows):
         print(f"{k:14s}{len(x):5d}{len(y):9d} |", *(sum(z) for z in zip(*see)), "| highest scores", *(max((r[n] for r in x), default=0) for n in ("product", "tag", "receive", "tag_all", "receive_all")) if k == "none" else ())
 
 
+    if a.simple:
+        none, bad = [r for r in rows if r["kind"] == "none"], [r for r in rows if r["kind"] != "none" and r["damaging"]]; top = [[max(r[k][i] for r in none) for i in range(3)] for k in ("simple", "simple_late")]
+        hit = lambda r: any(x > y for k, t in zip(("simple", "simple_late"), top) for x, y in zip(r[k], t)); tag = lambda r: r["receive"] > 12 or r["receive_all"] > 2
+        for k in KINDS + (None,): y = [r for r in bad if k in (None, r["kind"])]; print(f"{k or 'all':14s} damaging {len(y):4d} | simple checks {sum(map(hit, y)):4d}, with the product checksum {sum(hit(r) or r['product'] > 8 for r in y):4d} | tag of the receiver {sum(map(tag, y)):4d}")
+        print("limits", top)
     if not a.other_hardware: return
     x, y = [r for r in rows if r["kind"] == "none" and r["lane"] == next(z["lane"] for z in rows if z["prompt"] == r["prompt"])], [r for r in rows if r["kind"] != "none" and r["damaging"]]
     print("receiver on the CPU: damaging", len(y), "caught", sum(r["far"] > 12 or r["far_all"] > 2 for r in y), "| on the GPU", sum(r["receive"] > 12 or r["receive_all"] > 2 for r in y), "| both agree", sum((r["far"] > 12 or r["far_all"] > 2) == (r["receive"] > 12 or r["receive_all"] > 2) for r in y),

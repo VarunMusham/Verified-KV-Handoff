@@ -7,7 +7,8 @@ import json, random, statistics as st, sys
 MODES = "none", "checksum", "kvwitness", "layers"
 
 
-def paired(path, warm=8):
+def paired(path, warm=8, fourth="layers"):
+    MODES = "none", "checksum", "kvwitness", fourth
     d = json.load(open(path)); e = [json.loads(l) for l in open(path + ".steps") if '"event"' in l]; assert all(x["ok"] for x in e), f"clean data refused in {path}"
     e = e[warm:]; ms = d["ms"]; assert len(e) == len(ms), (len(e), len(ms))
     plan = lambda i: random.Random(i // 4 + warm // 4).sample(MODES, 4)[i % 4]          # the order the sender used; a receiver cannot tell "layers" from "kvwitness"
@@ -25,6 +26,7 @@ def steps(path):
 
 
 if __name__ == "__main__":
-    for p in sys.argv[1:]:
+    fourth = "receiver" if "--receiver" in sys.argv else "layers"
+    for p in [x for x in sys.argv[1:] if x[0] != "-"]:
         print(p, "\n  vLLM alone", json.load(open(p + "_plain.json"))["median_ms"], "ms")
-        for r in ("prefill", "decode"): print(" ", r, paired(f"{p}_{r}.json"), "\n   steps", steps(f"{p}_{r}_steps.json"))
+        for r in ("prefill", "decode"): print(" ", r, paired(f"{p}_{r}.json", fourth=fourth), "\n   steps", steps(f"{p}_{r}_steps.json"))

@@ -27,11 +27,11 @@ ROOT = Path(__file__).resolve().parents[2]; sys.path[:0] = [str(ROOT / "src"), s
 from handoff_demo import CONVERT, VALUES, corrupt_conversion, corrupt_values, draw  # noqa: E402
 from kvwitness import FORMATS, TagMaker, conversion_ok, mx_decode, mx_encode, noise_code, score, tag_vectors  # noqa: E402
 from kvwitness import handoff  # noqa: E402
-from kvwitness.tag import apply_rope  # noqa: E402
+from kvwitness.tag import LASTING, apply_rope, lasting  # noqa: E402
 
 F, LIMIT, LIMIT_MX, GROUP = FORMATS["MXINT8"], 8.0, 12.0, 512
-MODES = "none", "checksum", "kvwitness", "layers"
-STATE = dict(on=False, layers=False, buffer=None, worst=None, plan=None, pending=[], slots=None, eps=None, before=None)
+MODES = "none", "checksum", "kvwitness", os.environ.get("KVW_FOURTH", "layers")     # "receiver": the sender only makes the record, the receiver only checks the tag, in each token and over all tokens
+STATE = dict(on=False, bare=False, layers=False, buffer=None, worst=None, plan=None, pending=[], slots=None, eps=None, before=None)
 kernel = torch.compile(handoff.sum_words, dynamic=True)
 digest_tensor = lambda *x: handoff.digest_tensor(*x, kernel=kernel)
 f_check = torch.compile(lambda x, t, w, r=2: score(x, t, w, roundings=r).amax())
@@ -50,6 +50,20 @@ def f_send(x, c, s, w, roundings):
 def f_receive(c, s, t, w, noise):
     v = mx_decode(c, s, F)[0].to(torch.bfloat16)
     return v, score(v, t, w, noise=noise).amax()
+
+
+@torch.compile
+def f_noise(x, c, s, w, roundings): return noise_code(x, w, mx_decode(c, s, F)[1], roundings)
+
+
+@torch.compile
+def f_receive_all(c, s, t, w, noise):
+    v = mx_decode(c, s, F)[0].to(torch.bfloat16); z = score(v, t, w, noise=noise)
+    return v, z.amax(), lasting(z).amax()
+
+
+@torch.compile
+def f_scale(raw, eps): return torch.rsqrt(raw.float().square().mean(-1, keepdim=True) + eps)
 
 
 @torch.compile
@@ -94,7 +108,7 @@ def finish_tags(pending, eps, u):
     for all layers; the second result is then the highest score of each token before the norm."""
     tags = torch.stack([t for t, _ in pending]).transpose(1, 2)
     if eps is None: return tags, None
-    raw = torch.stack([k for _, k in pending]); H = raw.shape[2]; before, scale = f_before(raw, tags[:, :, 2 * H:], u, eps)
+    raw = torch.stack([k for _, k in pending]); H = raw.shape[2]; before, scale = (None, f_scale(raw, eps)) if STATE["bare"] else f_before(raw, tags[:, :, 2 * H:], u, eps)
     tags = tags[:, :, :2 * H]; tags[:, :, :H] *= scale
     return tags, before
 
@@ -134,7 +148,7 @@ class KVWitnessConnector(ExampleConnector):
     def prepare(self):
         """Settle the mode and the fault of the next request, before its forward pass."""
         self.now = random.Random(self.sent // 4).sample(MODES, 4)[self.sent % 4] if self.mode == "cycle" else self.mode; self.sent += 1
-        STATE.update(on=self.now in ("kvwitness", "layers"), layers=self.now == "layers", worst=None)
+        STATE.update(on=self.now in ("kvwitness", "layers", "receiver"), bare=self.now == "receiver", layers=self.now == "layers", worst=None)
         if self.fault in ("project", "ulp") and hasattr(self, "kv"): STATE["plan"] = self.draw()
 
     def draw(self):
@@ -190,15 +204,17 @@ class KVWitnessConnector(ExampleConnector):
         ok, tags, noise, value, checked = True, None, None, None, STATE["on"]
         if checked:
             tags = STATE["buffer"][:, slots].permute(0, 2, 1, 3); tags = torch.stack(tags.chunk(2, 1))     # [K/V, L, H, T, 2]
-            w = self.checks(kv.shape[3], kv.shape[4], kv.device); z = torch.stack([f_check(kv[j], tags[j], w[j], self.roundings[j]) for j in (0, 1)]); self.clock(t, "tag_check")
+            w = self.checks(kv.shape[3], kv.shape[4], kv.device)
+        if checked and not STATE["bare"]: z = torch.stack([f_check(kv[j], tags[j], w[j], self.roundings[j]) for j in (0, 1)]); self.clock(t, "tag_check")
         codes, scales = f_encode(kv); self.clock(t, "encode")
         if self.fault == "encode": at = f["kv"], f["layer"], f["head"], slice(f["token"], f["token"] + 32); codes, scales = codes.clone(), scales.clone(); corrupt_conversion(codes[at], scales[at], f)
-        if checked:
+        if STATE["bare"]: noise = torch.stack([f_noise(kv[j], codes[j], scales[j], w[j], self.roundings[j]) for j in (0, 1)]); self.last = None; self.clock(t, "noise")
+        elif checked:
             x = [f_send(kv[j], codes[j], scales[j], w[j], self.roundings[j]) for j in (0, 1)]; self.clock(t, "compare")
             noise = torch.stack([y[2] for y in x]); value = digest_tensor(x[0][1], x[1][1], tags, noise)
             flags = torch.stack([z.amax(), x[0][0].float(), x[1][0].float(), STATE["before"][slots].amax(), *([STATE["worst"]] if STATE["worst"] is not None else [])]).tolist()
             ok = flags[0] <= LIMIT and flags[1] == flags[2] == 1 and max(flags[3:]) <= LIMIT; self.last = flags
-        digest = digest_tensor(codes, scales) if self.now != "none" else None; self.clock(t, "digest")
+        digest = digest_tensor(codes, scales) if self.now not in ("none", "receiver") else None; self.clock(t, "digest")
         parts = {k: v.contiguous() for k, v in dict(codes=codes, scales=scales, tags=tags, noise=noise, value=value, digest=digest).items() if v is not None}
         item = [(k, v.dtype, tuple(v.shape)) for k, v in parts.items()], (self.sent - 1) * self.room, torch.cat([v.reshape(-1).view(torch.uint8) for v in parts.values()])
         if ok:
@@ -227,9 +243,12 @@ class KVWitnessConnector(ExampleConnector):
         parts, start, size = torch.load(p); data = self.pool[start:start + size].to(self.kv[0].device); x, at = dict.fromkeys(("tags", "digest")), 0
         for k, dtype, shape in parts: n = math.prod(shape) * dtype.itemsize; x[k] = data[at:at + n].clone().view(dtype).reshape(shape); at += n
         self.clock(t, "read")
-        good, why, mode = True, None, "none" if x["digest"] is None else "checksum" if x["tags"] is None else "kvwitness"
+        good, why, mode = True, None, ("none" if x["tags"] is None else "receiver") if x["digest"] is None else "checksum" if x["tags"] is None else "kvwitness"
         if mode == "checksum": good = bool(digest_tensor(x["codes"], x["scales"]) == x["digest"]); why = None if good else "transfer"; self.clock(t, "digest")
-        if mode == "kvwitness":
+        if mode == "receiver":
+            w = self.checks(x["codes"].shape[3], x["codes"].shape[4], x["codes"].device); y = [f_receive_all(x["codes"][j], x["scales"][j], x["tags"][j], w[j], x["noise"][j]) for j in (0, 1)]; kv = [z[0] for z in y]
+            self.last = torch.stack([torch.maximum(y[0][i], y[1][i]) for i in (1, 2)]).tolist(); good = self.last[0] <= LIMIT_MX and self.last[1] <= LASTING; why = None if good else "tag"; self.clock(t, "decode_and_tag")
+        elif mode == "kvwitness":
             w = self.checks(x["codes"].shape[3], x["codes"].shape[4], x["codes"].device)
             y = [f_receive(x["codes"][j], x["scales"][j], x["tags"][j], w[j], x["noise"][j]) for j in (0, 1)]; kv = [v for v, _ in y]
             if self.fault == "decode" and not attempt: self.break_values(kv)
