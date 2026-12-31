@@ -1,6 +1,7 @@
 """Collect every measured number of the paper from results/ into paper/numbers.tex, one LaTeX macro each.
 
 Usage: python paper/make_numbers.py     (add --partial while runs are missing: their macros become TBD)
+It also prints every number by name, for example ChainEnd: the share of one-time faults that the receiver's tag caught.
 """
 import json, random, re, statistics, sys
 from pathlib import Path
@@ -237,7 +238,7 @@ if one: out["DigestLow"], out["DigestHigh"] = span(one)                         
 contact = ROOT / "paper" / "contact.txt"                                     # local file, not in the repository
 out["Contact"] = contact.read_text(encoding="utf-8").strip() if contact.exists() else ""
 if not PARTIAL: assert out["ChainFull"] == out["NewLastFull"]                 # the abstract gives one number for both
-if PARTIAL:
+if PARTIAL and (ROOT / "paper" / "main.tex").exists():
     for k in set(re.findall(r"\\((?!IEEE)[A-Z][A-Za-z]+)\b", (ROOT / "paper" / "main.tex").read_text(encoding="utf-8"))) - set(out) - {"ClassError", "Contact"}: out[k] = "TBD"
 (ROOT / "paper" / "numbers.tex").write_text("% written by paper/make_numbers.py\n" + "".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in out.items()), encoding="utf-8", newline="\n")
 if __name__ == "__main__": print(json.dumps(out, indent=1))
