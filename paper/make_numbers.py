@@ -169,7 +169,8 @@ for k, key in dict(CostTag="tag", CostAll="tag_all", CostApart="separate").items
 far = [r for m in MODELS.values() for p in files(R / "other_hardware" / f"{m}_mi300x_p1024_seed2.json") for r in json.load(open(p))["rows"]]      # the receiver on the CPU (repeat.py --other-hardware)
 if far:
     late = lambda r, a, b: r[a] > 12 or r[b] > 2
-    assert not any(late(r, "far", "far_all") for r in far if r["kind"] == "none") and all(r["far_digest"] for r in far)
+    assert not any(late(r, "far", "far_all") for r in far if r["kind"] == "none") and all(r["far_digest"] or r["receive"] >= 1e9 for r in far)      # the digests of both receivers agree, except on NaN, whose bits differ between a GPU and a CPU. Such an entry is refused by the tag
+   
     y = [r for r in far if r["kind"] != "none"]; z = [r for r in y if r["damaging"]]
     out |= dict(FarTrials=num(len(y)), FarN=num(len(z)), FarEnd=pct(sum(late(r, "far", "far_all") for r in z), len(z)), FarNear=pct(sum(late(r, "receive", "receive_all") for r in z), len(z)), FarDiffer=num(sum(late(r, "far", "far_all") != late(r, "receive", "receive_all") for r in y)))
 contact = ROOT / "paper" / "contact.txt"                                     # local file, not in the repository
