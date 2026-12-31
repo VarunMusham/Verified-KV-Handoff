@@ -1,0 +1,4 @@
+{"event": "receive", "mode": "kvwitness", "tokens": 960, "ok": true, "why": null, "attempt": 0, "scores": [1.0, 4.547591209411621], "ms": {}}
+{"event": "receive", "mode": "kvwitness", "tokens": 960, "ok": true, "why": null, "attempt": 0, "scores": [1.0, 4.428243160247803], "ms": {}}
+{"event": "receive", "mode": "kvwitness", "tokens": 960, "ok": true, "why": null, "attempt": 0, "scores": [1.0, 4.130256652832031], "ms": {}}
+{"event": "receive", "mode": "kvwitness", "tokens": 960, "ok": true, "why": null, "attempt": 0, "scores": [1.0, 4.761160850524902], "ms": {}}
