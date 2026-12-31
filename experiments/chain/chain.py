@@ -160,6 +160,7 @@ def main():
                 elif site == "rope": j = 0; plan.setdefault((l, "rope"), []).append((r, t, h * D, f, old["kv"][0][l, h, w], False))
                 else: late.append((site, r, l, j, h, w, f))
                 info.append(dict(site=site, kind=kind, span=f["span"], bit=f["bit"], layer=l, kv=j, module=key[1] if key else None))
+            kv = got = v = codes = scales = sealed = g_ = None                  # free the last group before the next prefill
             now.update(plan=plan, watch=True, tags={}, abft=torch.zeros(R, device=DEV), upstream=torch.zeros(R, device=DEV)); kv = prefill(ids, R); now.update(plan={}, watch=False)
             for site, r, l, j, h, w, f in late:
                 if site == "store": kv[j][l, r, h, w] = corrupt_values(kv[j][l, r, h, w], old["kv"][j][l, h, w], f)
