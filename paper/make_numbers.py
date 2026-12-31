@@ -205,7 +205,7 @@ for m in SERVED:
     if len(files(f"{b}_kvwitness_table_prefill.json.steps", f"{b}_none_table_decode.json")) == 2:
         g = got["table"]; g["Sender"] = g.get("Sender", 0) + sum(not x["ok"] for x in steps("kvwitness_table_prefill", "send")); g["Open"] = g.get("Open", 0) + sum(x != y for x, y in zip(read("none_table_decode"), read("none_clean_decode")))
 for f, g in got.items(): out |= {f"Rcv{f.title()}{k}": num(v) for k, v in (g | dict(Passed=g["N"] - g["Caught"])).items()}
-if got: out["RcvAgain"] = num(sum(g["Caught"] for f, g in got.items() if f != "decode")); out["RcvAgainWrong"] = num(sum(g["Wrong"] for g in got.values()))
+if got: out["RcvAgain"] = num(sum(g["Caught"] for f, g in got.items() if f != "decode")); out["RcvAgainWrong"] = num(sum(g["Wrong"] for g in got.values())); assert out["RcvAgainWrong"] == "0" and all(got[f]["Caught"] == 0 for f in ("clean", "ulp") if f in got)      # the paper says that every refused prompt gave the right text
 # Only the receiver checks (serve.py with KVW_FOURTH=receiver)
 bare_s, bare_r, bare_p, bare_all = [], [], [], []
 for k, m in MODELS.items():
