@@ -109,7 +109,7 @@ def main():
         return [torch.stack([getattr(y, m) for y in k.layers]) for m in ("keys", "values")]          # [L, B, H, P, D]
 
     data = prompts(); assert len(data) >= a.prompts + 20, len(data); test, calibration = data[: a.prompts], data[-20:]
-    zero = lambda x: (x == 0).sum(-1); size = lambda x: x.float().norm(dim=-1); peak = lambda x: x.float().abs().amax(-1)
+    zero = lambda x: layerwise(lambda y: (y == 0).sum(-1), x); size = lambda x: layerwise(lambda y: y.float().norm(dim=-1), x); peak = lambda x: layerwise(lambda y: y.float().abs().amax(-1), x)
     seen = [[f(x) for f in (peak, zero, size) for x in prefill(ids, 1)] for _, ids in calibration]    # normal ranges from 20 other prompts
     hi = [torch.stack([s[i] for s in seen]).float().amax((0, 2, 4), keepdim=True)[0] for i in range(6)]; lo = [torch.stack([s[i] for s in seen]).amin((0, 2, 4), keepdim=True)[0] for i in (4, 5)]
     def simple(kv):
