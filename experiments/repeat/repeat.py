@@ -22,12 +22,14 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, DynamicCache
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+from kvwitness.tag import lasting  # noqa: E402
 from kvwitness import FORMATS, TagMaker, conversion_ok, mx_decode, mx_encode, noise_code, normalise, rope_check_vectors, score, tag_vectors  # noqa: E402
 
 DEV = "cuda" if torch.cuda.is_available() else "cpu"; KINDS = ("table_bit", "table_row", "table_shift", "rope_lane", "project_lane")
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen2.5-0.5B"); ap.add_argument("--prompt", type=int, default=1024); ap.add_argument("--cont", type=int, default=24)
 ap.add_argument("--prompts", type=int, default=40); ap.add_argument("--each", type=int, default=6); ap.add_argument("--seed", type=int, default=0)
+ap.add_argument("--skip", type=int, default=0, help="leave out so many prompts, for a run on text that earlier runs did not use")
 ap.add_argument("--layers", type=int, help="keep only the first layers, to test this script; nothing is saved")
 a = ap.parse_args(); P, F, RERUNS, R = a.prompt, FORMATS["MXINT8"], (1, 2, 3, 5, 8), len(KINDS) * a.each
 
@@ -42,7 +44,7 @@ def prompts():
             if i < len(texts):
                 ids = tok(texts[i], return_tensors="pt").input_ids[0]
                 if len(ids) >= need: out.append((name, ids[:need].to(DEV)))
-    return out[: a.prompts]
+    return out[a.skip: a.skip + a.prompts]
 
 
 def stuck(x, d):
@@ -116,7 +118,7 @@ def main():
                     if d["kind"] == "table_row": x[r, t] = y[t + d["by"]]
                     if d["kind"] == "table_shift": x[r, t + d["by"]:] = y[t: P - d["by"]]
             now.update(watch=True, plan=plan, table=(cos, sin), tags={}, twice=torch.zeros(R, dtype=torch.bool, device=DEV), product=torch.zeros(R, device=DEV)); kv = prefill(ids, R); now["watch"] = False
-            tag, receive, differs, got = torch.zeros(R, device=DEV), torch.zeros(R, device=DEV), torch.zeros(R, dtype=torch.bool, device=DEV), []
+            tag, receive, tag_all, receive_all, differs, got = *(torch.zeros(R, device=DEV) for _ in range(4)), torch.zeros(R, dtype=torch.bool, device=DEV), []
             own = [rope_check_vectors(x.float(), y.float()) / (x.float() ** 2 + y.float() ** 2)[:, None] for x, y in zip(cos, sin)]     # each sender knows only its own table
             for j in (0, 1):
                 back = []
@@ -124,24 +126,25 @@ def main():
                     x, g = kv[j][l], now["tags"][l, j]; codes, scales = mx_encode(x, F); v, step = mx_decode(codes, scales, F); differs |= (~conversion_ok(x, codes, scales, F)).flatten(1).any(1); back.append(v.to(torch.bfloat16))
                     for r in range(R):
                         u = own[r] if j == 0 else check[1]
-                        tag[r] = torch.maximum(tag[r], score(x[r], g[r], u, roundings=rounds[j]).max()); receive[r] = torch.maximum(receive[r], score(back[-1][r], g[r], check[j], noise=noise_code(x[r], u, step[r], rounds[j])).max())
+                        z, w = score(x[r], g[r], u, roundings=rounds[j]), score(back[-1][r], g[r], check[j], noise=noise_code(x[r], u, step[r], rounds[j]))
+                        tag[r] = torch.maximum(tag[r], z.max()); receive[r] = torch.maximum(receive[r], w.max()); tag_all[r] = torch.maximum(tag_all[r], lasting(z).max()); receive_all[r] = torch.maximum(receive_all[r], lasting(w).max())
                 got.append(torch.stack(back))
             kl = [0.0] * R if control else moved(ref, logp(got, ids)); value = lambda x: [round(min(y, 1e9), 3) for y in x.tolist()]
-            for d, k, *e in zip(plan, kl, value(now["product"]), now["twice"].tolist(), value(tag), differs.tolist(), value(receive)):
-                rows.append(d | dict(prompt=s, kl=round(k, 6), damaging=k > max([0.01] + floor)) | dict(zip(("product", "twice", "tag", "compare", "receive"), e)))
+            for d, k, *e in zip(plan, kl, value(now["product"]), now["twice"].tolist(), value(tag), differs.tolist(), value(receive), value(tag_all), value(receive_all)):
+                rows.append(d | dict(prompt=s, kl=round(k, 6), damaging=k > max([0.01] + floor)) | dict(zip(("product", "twice", "tag", "compare", "receive", "tag_all", "receive_all"), e)))
         print(f"prompt {s}, {time.time() - t0:.0f}s", flush=True)
-    commit = ROOT / "COMMIT"; out = dict(commit=commit.read_text().strip() if commit.exists() else None, model=a.model, format="MXINT8", prompt=P, continuation=a.cont, seed=a.seed, hardware=torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu", clean=clean, rows=rows)
+    commit = ROOT / "COMMIT"; out = dict(commit=commit.read_text().strip() if commit.exists() else None, model=a.model, format="MXINT8", prompt=P, continuation=a.cont, seed=a.seed, skipped=a.skip, hardware=torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu", clean=clean, rows=rows)
     report(rows)
     if a.layers: return
-    d = ROOT / "results" / "repeat"; d.mkdir(parents=True, exist_ok=True); (d / f"{a.model.split('/')[-1]}_{'mi300x' if DEV == 'cuda' else 'cpu'}_p{P}.json").write_text(json.dumps(out) + "\n", newline="\n"); print("REPEAT_DONE", flush=True)
+    d = ROOT / "results" / "repeat"; d.mkdir(parents=True, exist_ok=True); (d / f"{a.model.split('/')[-1]}_{'mi300x' if DEV == 'cuda' else 'cpu'}_p{P}{f'_seed{a.seed}' if a.seed else ''}.json").write_text(json.dumps(out) + "\n", newline="\n"); print("REPEAT_DONE", flush=True)
 
 
 def report(rows):
-    print(f"{'defect':14s}{'all':>5s}{'damaging':>9s} | caught, of the damaging: product, rotate twice, no-tag chain, sender tag, receiver tag, KVWitness")
+    print(f"{'defect':14s}{'all':>5s}{'damaging':>9s} | caught, of the damaging: product, rotate twice, no-tag chain, sender tag, receiver tag, KVWitness, KVWitness and all tokens together")
     for k in ("none",) + KINDS:
         x = [r for r in rows if r["kind"] == k]; y = x if k == "none" else [r for r in x if r["damaging"]]
-        see = [(r["product"] > 8, r["twice"], r["product"] > 8 or r["twice"] or r["compare"], r["tag"] > 8, r["receive"] > 12, r["tag"] > 8 or r["compare"] or r["receive"] > 12) for r in y]
-        print(f"{k:14s}{len(x):5d}{len(y):9d} |", *(sum(z) for z in zip(*see)), "| highest scores", *(max((r[n] for r in x), default=0) for n in ("product", "tag", "receive")) if k == "none" else ())
+        see = [(r["product"] > 8, r["twice"], r["product"] > 8 or r["twice"] or r["compare"], r["tag"] > 8, r["receive"] > 12, r["tag"] > 8 or r["compare"] or r["receive"] > 12, r["tag"] > 8 or r["compare"] or r["receive"] > 12 or max(r["tag_all"], r["receive_all"]) > 2) for r in y]
+        print(f"{k:14s}{len(x):5d}{len(y):9d} |", *(sum(z) for z in zip(*see)), "| highest scores", *(max((r[n] for r in x), default=0) for n in ("product", "tag", "receive", "tag_all", "receive_all")) if k == "none" else ())
 
 
 if __name__ == "__main__": main()

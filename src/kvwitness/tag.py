@@ -127,3 +127,16 @@ def score(values, tags, check, step=None, noise=None, roundings=2):
     else:
         z = (got - tags).abs() * torch.exp2((128 - noise.float()) / 4).unsqueeze(-1)
     return torch.nan_to_num(z.amax(-1), nan=torch.inf, posinf=torch.inf)
+
+
+LASTING = 2.0
+
+
+def lasting(scores):
+    """Root mean square of the scores of one head over its tokens, scores [..., T] -> [...]; alarm above LASTING.
+
+    A defect that stays can add an error of a few rounding steps to every token, too small for the limit of any one token. Rounding
+    alone gives each tag a mean square of at most 1, since the expected noise is an upper estimate, so the larger of two tags stays below
+    the square root of 2 on average. The limit of 2 was set from this bound before any score was looked at. Use it from about 64 tokens on.
+    """
+    return torch.nan_to_num(scores.double().square().mean(-1).sqrt(), nan=torch.inf, posinf=torch.inf).float()

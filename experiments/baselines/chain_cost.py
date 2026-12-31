@@ -24,7 +24,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen2.5-7B"); ap.add_argument("--tokens", type=int, default=2048); ap.add_argument("--reps", type=int, default=20)
 ap.add_argument("--layers", type=int, help="keep only the first layers, to test this script; nothing is saved")
 a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"; build = torch.compile if dev == "cuda" else lambda f: f
-check = build(lambda y, t, u, r: score(y, t, u, roundings=r).amax()); kernel = build(sum_words); turn = build(lambda x, y, c, s: (apply_rope(x, c, s) != y).any())
+check = build(lambda y, t, u, r: score(y, t, u, roundings=r).amax()); kernel = build(sum_words); turn = build(apply_rope); differ = build(lambda x, y: (x != y).any())      # rotation and its repetition must be the same compiled code, or rounding differs
 
 
 def timed(fn):
@@ -45,7 +45,7 @@ def main():
     u = rope_check_vectors(*(x[0] for x in model.model.rotary_emb(torch.zeros(1, 1, device=dev), where))), tag_vectors(D, dev); norms = [getattr(x.self_attn, "k_norm", None) for x in layers]; normed = norms[0] is not None
     split = lambda y: y[0].unflatten(-1, (H, D)).transpose(0, 1); raw = [[split(store[l, j][1]) for l in range(len(layers))] for j in (0, 1)]
     again = lambda: torch.stack([n(x) for n, x in zip(norms, raw[0])]) if normed else keys
-    raws = [torch.stack(x) for x in raw]; keys = raws[0]; keys = again(); K, V = apply_rope(keys, cos, sin), raws[1]
+    raws = [torch.stack(x) for x in raw]; keys = raws[0]; keys = again(); K, V = turn(keys, cos, sin), raws[1]
     plain = [[TagMaker(p.weight, p.bias, H) for p in (x.self_attn.k_proj, x.self_attn.v_proj)] for x in layers]
     both = [TagMaker(torch.cat([x.self_attn.k_proj.weight] * 2), None if x.self_attn.k_proj.bias is None else torch.cat([x.self_attn.k_proj.bias] * 2), 2 * H, torch.cat((torch.ones(H, D, device=dev), n.weight.expand(H, D)))) for x, n in zip(layers, norms)] if normed else None
 
@@ -56,7 +56,7 @@ def main():
         t = torch.stack([m(store[l, 0][0])[0] for l, m in enumerate(both)])
         return torch.stack((z, check(raws[0], t[:, :H], u[1], 2), check(K, normalise(t[:, H:], raws[0], norms[0].variance_epsilon), u[0], 4))).amax()
     def separate():
-        z = torch.maximum(check(raws[0], tags(0), u[1], 2), check(V, tags(1), u[1], 2)); wrong = turn(again(), K, cos, sin)
+        z = torch.maximum(check(raws[0], tags(0), u[1], 2), check(V, tags(1), u[1], 2)); wrong = differ(turn(again(), cos, sin), K)
         first, last = (digest_tensor(K, V, kernel=kernel) for _ in range(2)); return torch.where(wrong | (first != last), torch.inf, z)
     steps = dict(tag=tag, separate=separate); clean = {k: round(f().item(), 2) for k, f in steps.items()}
     for f in steps.values(): f(); f()

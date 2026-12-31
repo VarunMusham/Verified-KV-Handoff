@@ -2,7 +2,7 @@ import pytest
 import torch
 
 from kvwitness import FORMATS, IntegrityError, TagMaker, digest, handoff, mx_decode, mx_encode, normalise, rope_check_vectors, seal, tag_vectors, unseal
-from kvwitness.tag import apply_rope, noise_code, score
+from kvwitness.tag import LASTING, apply_rope, lasting, noise_code, score
 
 LIMITS = {"BF16": 6.0, "MXFP8": 12.0}
 
@@ -179,3 +179,10 @@ def test_only_the_receiver_can_see_a_wrong_rotation(fault):
     assert score(wrong, tags, own).max() < 8                                # the sender's own check passes
     assert score(wrong, tags, rope_check_vectors(*good)).max() > 12         # the receiver's does not
     assert score(apply_rope(k.float(), *good).to(torch.bfloat16), tags, rope_check_vectors(*good)).max() < 8
+
+
+def test_a_small_error_in_every_token_shows_when_all_tokens_are_judged_together():
+    """One large column that is always 3% off: a few rounding steps, which no single token gives away."""
+    torch.manual_seed(0); D, T = 128, 1024; u = tag_vectors(D, "cpu"); y = torch.randn(T, D); y[:, 5] *= 0.05; y[:, 5] += 50; tags = y @ u.T
+    clean = score(y.to(torch.bfloat16), tags, u); y[:, 5] *= 1.02; wrong = score(y.to(torch.bfloat16), tags, u)
+    assert wrong.max() < 12 and lasting(clean) < 1.5 and lasting(wrong) > LASTING
