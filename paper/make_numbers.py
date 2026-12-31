@@ -208,6 +208,9 @@ for m in SERVED:
         g = got["table"]; g["Sender"] = g.get("Sender", 0) + sum(not x["ok"] for x in steps("kvwitness_table_prefill", "send")); g["Open"] = g.get("Open", 0) + sum(x != y for x, y in zip(read("none_table_decode"), read("none_clean_decode")))
 for f, g in got.items(): out |= {f"Rcv{f.title()}{k}": num(v) for k, v in (g | dict(Passed=g["N"] - g["Caught"])).items()}
 if got: out["RcvAgain"] = num(sum(g["Caught"] for f, g in got.items() if f != "decode")); out["RcvAgainWrong"] = num(sum(g["Wrong"] for g in got.values())); assert out["RcvAgainWrong"] == "0" and all(got[f]["Caught"] == 0 for f in ("clean", "ulp") if f in got)      # the paper says that every refused prompt gave the right text
+val = lambda t: int(t.replace("{,}", ""))
+bad = [out[f"Rcv{f}{k}"] for k in ("Passed", "PassedChanged") for f in ("Project", "Encode", "Decode", "Table") if f"Rcv{f}{k}" in out]
+if len(bad) == 8: out["RcvAllPassed"], out["RcvAllChanged"] = num(sum(map(val, bad[:4]))), num(sum(map(val, bad[4:]))); out["RcvAllShare"] = f"{100 * sum(map(val, bad[4:])) / sum(map(val, bad[:4])):.0f}"      # the four kinds of fault together
 # Only the receiver checks (serve.py with KVW_FOURTH=receiver)
 bare_s, bare_r, bare_p, bare_all = [], [], [], []
 for k, m in MODELS.items():

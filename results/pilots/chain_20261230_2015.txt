@@ -1,0 +1,102 @@
+== 20:15:45 Qwen/Qwen2.5-7B
+prompt 0, 36s
+prompt 5, 207s
+prompt 10, 375s
+prompt 15, 549s
+prompt 20, 712s
+prompt 25, 870s
+prompt 30, 1027s
+prompt 35, 1184s
+prompt 40, 1341s
+prompt 45, 1500s
+prompt 50, 1660s
+prompt 55, 1819s
+prompt 60, 1979s
+prompt 65, 2137s
+prompt 70, 2297s
+prompt 75, 2454s
+prompt 80, 3394s
+prompt 85, 3553s
+prompt 90, 4608s
+prompt 95, 4767s
+CHAIN_DONE 28200 4896s
+== 21:37:46 Qwen/Qwen3-8B
+Traceback (most recent call last):
+  File "/root/kvwitness/experiments/chain/chain.py", line 195, in <module>
+    if __name__ == "__main__": main()
+                               ^^^^^^
+  File "/root/venv/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 157, in no_grad
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/root/kvwitness/experiments/chain/chain.py", line 137, in main
+    ref = logp(trip(clean), ids); reruns = []
+               ^^^^^^^^^^^
+  File "/root/kvwitness/experiments/chain/chain.py", line 127, in <lambda>
+    trip = lambda kv: [mx_decode(*mx_encode(x, F), F)[0].to(torch.bfloat16) for x in kv]
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/kvwitness/src/kvwitness/formats.py", line 91, in mx_decode
+    v = torch.where((c >> (fmt.bits - 1)) & 1 == 1, -v, v)
+                    ~~~~~~~~~~~~~~~~~~~~~~^~~
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 6.61 GiB. GPU 0 has a total capacity of 191.69 GiB of which 76.36 GiB is free. 115.01 GiB allowed; Of the allocated memory 109.71 GiB is allocated by PyTorch, and 4.71 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+STEP_FAILED: Qwen/Qwen3-8B
+== 21:38:18 mistralai/Mistral-7B-v0.1
+Traceback (most recent call last):
+  File "/root/kvwitness/experiments/chain/chain.py", line 195, in <module>
+    if __name__ == "__main__": main()
+                               ^^^^^^
+  File "/root/venv/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 157, in no_grad
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/root/kvwitness/experiments/chain/chain.py", line 164, in main
+    compared |= (~conversion_ok(kv[j], codes, scales, F)).any(-1).any(-1).any(-1).any(0)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/kvwitness/src/kvwitness/formats.py", line 102, in conversion_ok
+    v = mx_decode(codes, scales, fmt)[0].unflatten(-1, (-1, BLOCK))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/kvwitness/src/kvwitness/formats.py", line 87, in mx_decode
+    step = _scale_by(_pow2(torch.where(normal, field - 1, 0) + fmt.emin - fmt.man), s - 127)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/kvwitness/src/kvwitness/formats.py", line 49, in _pow2
+    return ((e.clamp(-126, 127) + 127) << 23).view(torch.float32)
+             ~~~~~~~~~~~~~~~~~~~^~~~~
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 5.88 GiB. GPU 0 has a total capacity of 191.69 GiB of which 78.14 GiB is free. 115.01 GiB allowed; Of the allocated memory 103.48 GiB is allocated by PyTorch, and 8.73 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+STEP_FAILED: mistralai/Mistral-7B-v0.1
+== 21:38:53 tiiuae/Falcon3-7B-Base
+Traceback (most recent call last):
+  File "/root/kvwitness/experiments/chain/chain.py", line 195, in <module>
+    if __name__ == "__main__": main()
+                               ^^^^^^
+  File "/root/venv/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 157, in no_grad
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/root/kvwitness/experiments/chain/chain.py", line 164, in main
+    compared |= (~conversion_ok(kv[j], codes, scales, F)).any(-1).any(-1).any(-1).any(0)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/kvwitness/src/kvwitness/formats.py", line 102, in conversion_ok
+    v = mx_decode(codes, scales, fmt)[0].unflatten(-1, (-1, BLOCK))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/kvwitness/src/kvwitness/formats.py", line 91, in mx_decode
+    v = torch.where((c >> (fmt.bits - 1)) & 1 == 1, -v, v)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 5.14 GiB. GPU 0 has a total capacity of 191.69 GiB of which 51.14 GiB is free. 115.01 GiB allowed; Of the allocated memory 103.61 GiB is allocated by PyTorch, and 6.65 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+STEP_FAILED: tiiuae/Falcon3-7B-Base
+== 21:39:34 Qwen/Qwen2.5-14B --groups 3
+Traceback (most recent call last):
+  File "/root/kvwitness/experiments/chain/chain.py", line 195, in <module>
+    if __name__ == "__main__": main()
+                               ^^^^^^
+  File "/root/venv/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 157, in no_grad
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/root/kvwitness/experiments/chain/chain.py", line 137, in main
+    ref = logp(trip(clean), ids); reruns = []
+               ^^^^^^^^^^^
+  File "/root/kvwitness/experiments/chain/chain.py", line 127, in <lambda>
+    trip = lambda kv: [mx_decode(*mx_encode(x, F), F)[0].to(torch.bfloat16) for x in kv]
+                                  ^^^^^^^^^^^^^^^
+  File "/root/kvwitness/src/kvwitness/formats.py", line 66, in mx_encode
+    top = b.abs().amax(-1, keepdim=True)
+          ^^^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 8.81 GiB. GPU 0 has a total capacity of 191.69 GiB of which 68.03 GiB is free. 115.01 GiB allowed; Of the allocated memory 101.51 GiB is allocated by PyTorch, and 6.46 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+STEP_FAILED: Qwen/Qwen2.5-14B --groups 3
+ALL_CHAIN_DONE 21:40:20

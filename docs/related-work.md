@@ -7,7 +7,7 @@ claim in the paper until it has been read.
 |---|---|---|---|
 | vLLM PR 72296 (merged 2026-12-10) | Layout-independent checksum of transferred KV blocks | Starts after computation; no format conversion | P |
 | SGLang PRs 39500, 46423 (merged) | Adler-32 for KV transfers; mismatched layouts, including dtype, are logged and skipped | We verify across the conversion | P |
-| CSNB, arXiv 2610.18557 (SoCC '26) | Norm-bound checks on linear layers against V-ABFT, on Qwen2.5-7B, Mistral-7B, Falcon3-7B and Llama3-8B; checksum verification cost 6 to 13%, norm bound under 5% | Section 5 says that corrupted keys or values already in the KV cache are reused and that neither method detects them. This is the gap KVWitness addresses, so the paper cites it for that | F |
+| CSNB, arXiv 2610.18557 (SoCC '26) | Norm-bound checks on linear layers against V-ABFT, on Qwen2.5-7B, Mistral-7B, Falcon3-7B and Llama3-8B; checksum verification cost 6 to 13%, norm bound under 5% | Section 5 says that corrupted keys or values already in the KV cache are reused and that neither method detects them. This is the gap KVWitness addresses, a longer version should cite it for that | F |
 | Shared prefix bit flips, arXiv 2604.17249 | Bit sensitivity of cached prefix blocks (BF16, values only); SHA-256 over each finished block, checked on every cache hit, recompute on a mismatch | Digest starts from the stored bytes, so a block computed wrongly is sealed as correct. No format conversion. Single-bit faults only | F |
 | FT-Transformer, arXiv 2504.02211 | Checksums inside a fused attention kernel and on linear modules, A100; 13.9% average overhead, detection 4.7% on four small models. One checksum is carried through several operations | Checksums of K and V are made when they are loaded, so a wrong cached value is taken as correct. Assumes ECC handles memory and FT-MPI handles interconnect faults; no handoff or format conversion | F |
 | AEGIS (OSDI '26) | Online checks for training in production: 35 million GPU hours, 18 confirmed incidents on 13 GPUs, 0.86% overhead with sampling. Only 3 incidents caused a visible failure. All came back on the same GPU, but rarely (about 2 in 10^9 runs in one case). Causes were computation and memory; no communication fault was seen | Training only; no KV cache, handoff or conversion. **Supports us:** the faults seen in the field are the ones a transfer checksum cannot see. **Weighs against us:** its team found no incident with checksums over BF16 outputs, only with sums kept in FP32 inside the kernel. Our tag reads stored BF16 values, so it misses small errors that an in-kernel check would see. The paper says so | F |
@@ -19,7 +19,8 @@ claim in the paper until it has been read.
 | V-ABFT, arXiv 2602.08043 | Tight rounding limits for checksums on one matrix multiplication, 11.98% average overhead on Ascend 910B; checking inside the kernel, before rounding, is about 1000x more sensitive | Covers one multiplication, not the stored entry. In-kernel checking could sharpen the BF16 check | F |
 | Fireworks, "Privacy by design" (blog, 2026-12-22) | A tag stamped on each KV entry when it is written, carried through offload and transfer, checked on the GPU before attention reads it; optional payload checksum | Binds identity and position. As far as the post shows, it does not check the arithmetic or a format conversion. Closest record that follows an entry to its use, so the paper cites it | P |
 | vLLM PR 71711 (draft) | Sampled check that KV is unchanged after the forward pass wrote it | Starts at the stored entry | S |
-| Slalom, arXiv 1806.03287; SProbe, arXiv 2609.19743; ReaLM, arXiv 2503.24053 | Freivalds checks with a precomputed vector; the same for quantised GPU arithmetic; statistical ABFT for LLM inference | All verify a computation where it runs, not a stored entry later | S |
+| Slalom, arXiv 1806.03287 (ICLR 2019) | Freivalds checks with a precomputed vector, for linear layers on an untrusted GPU | Verifies a computation where it runs, not a stored entry later. Same linear check as the tag, so the paper cites it for that | P |
+| SProbe, arXiv 2609.19743; ReaLM, arXiv 2503.24053 | Freivalds checks for quantised GPU arithmetic; statistical ABFT for LLM inference | As above | S |
 
 **Position after this reading:** checksums on projections are established and must not be claimed as new. The open space is
 one check that follows a KV entry through position encoding, format conversion and handoff.
@@ -33,5 +34,6 @@ one check that follows a KV entry through position encoding, format conversion a
 **Simple checks in the evaluation:** the range check uses the largest value seen on clean data, plus 10%. A norm bound can never sit
 below the largest clean value, so the range check is a fair stand-in for norm-bound checks such as CSNB. CSNB itself was not run.
 
-**What the reading changed in the paper:** the introduction now cites AEGIS for where faults occur in the field and CSNB for the cache
-gap; the limits section says that in-kernel checks see smaller errors; permanent defects are named as a limit of recomputing.
+**What the reading changed in the paper:** the introduction cites AEGIS for where faults occur in the field, and Fireworks and VeriAttn as the
+closest work on each side of the gap. The limits section says that in-kernel checks see smaller errors. CSNB and the study of shared
+prefix blocks are no longer cited, for space. Both stay relevant for a longer version.

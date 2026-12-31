@@ -1,0 +1,127 @@
+== 21:44:34 speed Qwen/Qwen2.5-7B
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 2048, 'median_ms': 64.768} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 99.246} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 54.657} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 98.097} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 52.784} None
+SPEED_DONE
+== 21:50:43 speed Qwen/Qwen3-8B
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 2048, 'median_ms': 75.51} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 172.599} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 88.855} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 173.517} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 92.101} None
+SPEED_DONE
+== 21:57:13 speed mistralai/Mistral-7B-v0.1
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 2048, 'median_ms': 71.246} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 185.027} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 93.091} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 185.474} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 99.232} None
+SPEED_DONE
+== 22:03:41 speed tiiuae/Falcon3-7B-Base
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 2048, 'median_ms': 69.6} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 169.973} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 84.28} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 169.387} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 86.244} None
+SPEED_DONE
+== 22:10:12 speed Qwen/Qwen2.5-14B
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 2048, 'median_ms': 121.983} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 295.161} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 145.042} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 300.096} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 2048, 'median_ms': 155.549} None
+SPEED_DONE
+== 22:17:44 speed Qwen/Qwen2.5-7B 512
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 512, 'median_ms': 22.238} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 512, 'median_ms': 31.919} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 512, 'median_ms': 23.008} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 512, 'median_ms': 32.817} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 512, 'median_ms': 23.355} None
+SPEED_DONE
+== 22:23:19 speed Qwen/Qwen2.5-7B 8192
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 8192, 'median_ms': 280.794} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 8192, 'median_ms': 480.921} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 8192, 'median_ms': 166.57} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 8192, 'median_ms': 471.648} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 8192, 'median_ms': 173.637} None
+SPEED_DONE
+== 22:30:47 speed Qwen/Qwen3-8B 512
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 512, 'median_ms': 26.562} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 512, 'median_ms': 46.233} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 512, 'median_ms': 35.541} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 512, 'median_ms': 47.669} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 512, 'median_ms': 35.765} None
+SPEED_DONE
+== 22:36:10 speed Qwen/Qwen3-8B 8192
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 8192, 'median_ms': 330.901} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 8192, 'median_ms': 755.075} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 8192, 'median_ms': 328.671} None
+SERVE_DONE {'role': 'prefill', 'mode': 'cycle', 'tokens': 8192, 'median_ms': 759.987} None
+SERVE_DONE {'role': 'decode', 'mode': 'cycle', 'tokens': 8192, 'median_ms': 332.701} None
+SPEED_DONE
+== 22:44:43 twice Qwen/Qwen2.5-7B
+/root/venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+{"commit": "65cb098b82ac893a56165ac39007021e7452bee4", "model": "Qwen/Qwen2.5-7B", "hardware": "AMD Instinct MI300X VF", "tokens": 2048, "reps": 20, "clean_max_score": 2.57, "clean_recompute_differs": false, "median_ms": {"tag": 1.87, "recompute": 2.387}, "range_ms": {"tag": [1.795, 2.054], "recompute": [2.322, 2.71]}}
+== 22:45:04 twice Qwen/Qwen3-8B
+/root/venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+{"commit": "65cb098b82ac893a56165ac39007021e7452bee4", "model": "Qwen/Qwen3-8B", "hardware": "AMD Instinct MI300X VF", "tokens": 2048, "reps": 20, "clean_max_score": 2.71, "clean_recompute_differs": false, "median_ms": {"tag": 2.512, "recompute": 3.926}, "range_ms": {"tag": [2.472, 2.743], "recompute": [3.906, 3.968]}}
+== 22:45:26 twice mistralai/Mistral-7B-v0.1
+/root/venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+{"commit": "65cb098b82ac893a56165ac39007021e7452bee4", "model": "mistralai/Mistral-7B-v0.1", "hardware": "AMD Instinct MI300X VF", "tokens": 2048, "reps": 20, "clean_max_score": 2.92, "clean_recompute_differs": false, "median_ms": {"tag": 2.33, "recompute": 3.529}, "range_ms": {"tag": [2.24, 2.438], "recompute": [3.492, 3.561]}}
+== 22:45:48 twice tiiuae/Falcon3-7B-Base
+/root/venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+{"commit": "65cb098b82ac893a56165ac39007021e7452bee4", "model": "tiiuae/Falcon3-7B-Base", "hardware": "AMD Instinct MI300X VF", "tokens": 2048, "reps": 20, "clean_max_score": 2.74, "clean_recompute_differs": false, "median_ms": {"tag": 1.771, "recompute": 2.526}, "range_ms": {"tag": [1.742, 2.052], "recompute": [2.504, 2.576]}}
+== 22:46:09 twice Qwen/Qwen2.5-14B
+/root/venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+{"commit": "65cb098b82ac893a56165ac39007021e7452bee4", "model": "Qwen/Qwen2.5-14B", "hardware": "AMD Instinct MI300X VF", "tokens": 2048, "reps": 20, "clean_max_score": 2.84, "clean_recompute_differs": false, "median_ms": {"tag": 3.872, "recompute": 6.018}, "range_ms": {"tag": [3.797, 4.169], "recompute": [5.989, 6.071]}}
+== 22:46:35 faults Qwen/Qwen2.5-7B
+SERVE_DONE {'role': 'decode', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 318.665} None
+SERVE_DONE {'role': 'prefill', 'mode': 'none', 'tokens': 1024, 'median_ms': 512.899} None
+SERVE_DONE {'role': 'decode', 'mode': 'none', 'tokens': 1024, 'median_ms': 489.666} None
+SERVE_DONE {'role': 'prefill', 'mode': 'none', 'tokens': 1024, 'median_ms': 511.415} None
+SERVE_DONE {'role': 'decode', 'mode': 'none', 'tokens': 1024, 'median_ms': 473.552} None
+SERVE_DONE {'role': 'prefill', 'mode': 'none', 'tokens': 1024, 'median_ms': 508.143} None
+SERVE_DONE {'role': 'decode', 'mode': 'none', 'tokens': 1024, 'median_ms': 498.037} None
+SERVE_DONE {'role': 'prefill', 'mode': 'none', 'tokens': 1024, 'median_ms': 516.524} None
+SERVE_DONE {'role': 'decode', 'mode': 'none', 'tokens': 1024, 'median_ms': 484.385} None
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 673.158} None
+SERVE_DONE {'role': 'decode', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 488.571} None
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 651.675} None
+SERVE_DONE {'role': 'decode', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 500.647} None
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 659.571} None
+SERVE_DONE {'role': 'decode', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 491.479} None
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 665.547} None
+SERVE_DONE {'role': 'decode', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 493.034} None
+FAULTS_DONE
+== 23:35:31 faults Qwen/Qwen3-8B
+SERVE_DONE {'role': 'decode', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 444.054} None
+SERVE_DONE {'role': 'prefill', 'mode': 'none', 'tokens': 1024, 'median_ms': 680.691} None
+SERVE_DONE {'role': 'decode', 'mode': 'none', 'tokens': 1024, 'median_ms': 673.708} None
+SERVE_DONE {'role': 'prefill', 'mode': 'none', 'tokens': 1024, 'median_ms': 679.096} None
+SERVE_DONE {'role': 'decode', 'mode': 'none', 'tokens': 1024, 'median_ms': 669.235} None
+SERVE_DONE {'role': 'prefill', 'mode': 'none', 'tokens': 1024, 'median_ms': 678.503} None
+SERVE_DONE {'role': 'decode', 'mode': 'none', 'tokens': 1024, 'median_ms': 670.824} None
+SERVE_DONE {'role': 'prefill', 'mode': 'none', 'tokens': 1024, 'median_ms': 702.05} None
+SERVE_DONE {'role': 'decode', 'mode': 'none', 'tokens': 1024, 'median_ms': 659.865} None
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 1101.427} None
+SERVE_DONE {'role': 'decode', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 663.566} None
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 1067.96} None
+SERVE_DONE {'role': 'decode', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 669.265} None
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 1070.083} None
+SERVE_DONE {'role': 'decode', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 659.719} None
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 1073.024} None
+SERVE_DONE {'role': 'decode', 'mode': 'kvwitness', 'tokens': 1024, 'median_ms': 657.037} None
+FAULTS_DONE
+== 00:39:34 Qwen/Qwen3-8B
+prompt 0, 43s
+prompt 5, 238s
+prompt 10, 433s
+prompt 15, 657s
+prompt 20, 958s

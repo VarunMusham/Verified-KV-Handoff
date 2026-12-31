@@ -1,0 +1,2 @@
+== 21:40:38 speed Qwen/Qwen2.5-7B
+SERVE_DONE {'role': 'prefill', 'mode': 'kvwitness', 'tokens': 2048, 'median_ms': 64.803} None
