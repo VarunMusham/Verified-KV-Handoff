@@ -63,6 +63,10 @@ def f_receive_all(c, s, t, w, noise):
 
 
 @torch.compile
+def f_scores(v, t, w, noise): z = score(v, t, w, noise=noise); return z.amax(), lasting(z).amax()
+
+
+@torch.compile
 def f_scale(raw, eps): return torch.rsqrt(raw.float().square().mean(-1, keepdim=True) + eps)
 
 
@@ -150,6 +154,7 @@ class KVWitnessConnector(ExampleConnector):
         self.now = random.Random(self.sent // 4).sample(MODES, 4)[self.sent % 4] if self.mode == "cycle" else self.mode; self.sent += 1
         STATE.update(on=self.now in ("kvwitness", "layers", "receiver"), bare=self.now == "receiver", layers=self.now == "layers", worst=None)
         if self.fault in ("project", "ulp") and hasattr(self, "kv"): STATE["plan"] = self.draw()
+        if self.fault == "table" and hasattr(self, "kv"): self.break_table()
 
     def draw(self):
         """The next fault, the same in every mode: one event in 32 tokens of one head."""
@@ -157,6 +162,17 @@ class KVWitnessConnector(ExampleConnector):
         f = draw(rng, D, rng.randrange(len(VALUES))); f["convert"] = rng.choice(CONVERT)
         if self.fault == "ulp": f["values"] = "ulp"
         return f | dict(layer=rng.randrange(len(self.kv)), kv=rng.randrange(2), head=rng.randrange(H), token=rng.randrange(800))
+
+    def break_table(self):
+        """A defect that this server cannot see itself: its position table is wrong for the model and for its own checks alike.
+        One bit of one column, one row or an offset from some position on, as in experiments/repeat/repeat.py."""
+        rope = next(iter(rotary_embedding._ROPE_DICT.values())); rng = random.Random(f"table-{self.count}"); self.count += 1
+        if not hasattr(self, "clean"): self.clean = rope.cos_sin_cache.clone(); assert self.clean.dtype == torch.bfloat16
+        f = dict(values=rng.choice(("table_bit", "table_row", "table_shift")), bit=rng.randrange(15), col=rng.randrange(self.clean.shape[-1]), token=rng.randrange(16, 800), by=rng.choice((1, 2, 8, 32))); x, t, by = self.clean.clone(), f["token"], f["by"]
+        if f["values"] == "table_bit": x.view(torch.int16)[:, f["col"]] ^= 1 << f["bit"]
+        if f["values"] == "table_row": x[t] = self.clean[t + by]
+        if f["values"] == "table_shift": x[t + by:] = self.clean[t:-by]
+        rope.cos_sin_cache = x; self.tables.clear(); self.defect = f
 
     # worker side ------------------------------------------------------------------------------------------------------
     def register_kv_caches(self, kv_caches):
@@ -168,6 +184,7 @@ class KVWitnessConnector(ExampleConnector):
         if self.producer: n = self.kv[0].shape[0] * self._block_size; STATE["buffer"], STATE["before"] = torch.zeros(len(self.kv), n, 2 * H, 2, device=self.kv[0].device), torch.zeros(n, device=self.kv[0].device)
 
         if self.producer and self.fault in ("project", "ulp"): STATE["plan"] = self.draw()
+        if self.producer and self.fault == "table": self.break_table()
 
     def note(self, **x):
         if self.log:
@@ -200,7 +217,7 @@ class KVWitnessConnector(ExampleConnector):
 
     def send(self, r):
         t = {}; self.clock(t, "start"); b, o, slots = self.split(r)
-        kv = self.gather(b, o); self.clock(t, "gather"); f = self.draw() if self.fault == "encode" else STATE["plan"]
+        kv = self.gather(b, o); self.clock(t, "gather"); f = self.draw() if self.fault == "encode" else self.defect if self.fault == "table" else STATE["plan"]
         ok, tags, noise, value, checked = True, None, None, None, STATE["on"]
         if checked:
             tags = STATE["buffer"][:, slots].permute(0, 2, 1, 3); tags = torch.stack(tags.chunk(2, 1))     # [K/V, L, H, T, 2]
@@ -246,7 +263,10 @@ class KVWitnessConnector(ExampleConnector):
         good, why, mode = True, None, ("none" if x["tags"] is None else "receiver") if x["digest"] is None else "checksum" if x["tags"] is None else "kvwitness"
         if mode == "checksum": good = bool(digest_tensor(x["codes"], x["scales"]) == x["digest"]); why = None if good else "transfer"; self.clock(t, "digest")
         if mode == "receiver":
-            w = self.checks(x["codes"].shape[3], x["codes"].shape[4], x["codes"].device); y = [f_receive_all(x["codes"][j], x["scales"][j], x["tags"][j], w[j], x["noise"][j]) for j in (0, 1)]; kv = [z[0] for z in y]
+            w = self.checks(x["codes"].shape[3], x["codes"].shape[4], x["codes"].device)
+            if self.fault == "decode" and not attempt: kv = [f_decode(x["codes"][j], x["scales"][j]) for j in (0, 1)]; self.break_values(kv); y = [(kv[j], *f_scores(kv[j], x["tags"][j], w[j], x["noise"][j])) for j in (0, 1)]
+            else: y = [f_receive_all(x["codes"][j], x["scales"][j], x["tags"][j], w[j], x["noise"][j]) for j in (0, 1)]
+            kv = [z[0] for z in y]
             self.last = torch.stack([torch.maximum(y[0][i], y[1][i]) for i in (1, 2)]).tolist(); good = self.last[0] <= LIMIT_MX and self.last[1] <= LASTING; why = None if good else "tag"; self.clock(t, "decode_and_tag")
         elif mode == "kvwitness":
             w = self.checks(x["codes"].shape[3], x["codes"].shape[4], x["codes"].device)

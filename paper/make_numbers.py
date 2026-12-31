@@ -67,6 +67,11 @@ apart = lambda r: r["abft"] or r["site"] in ("rope", "store") or bare(r)        
 out["NoTag"], out["ApartN"], out["Apart"] = pct(sum(map(bare, x)), len(x)), num(sum(map(apart, x))), pct(sum(map(apart, x)), len(x)); out["KvwN"] = num(sum(r["kvwitness"] for r in x))
 out["OnlyReceiver"] = num(sum(r["kvwitness"] and not (bare(r) or sender(r)) for r in x))
 for k, site in SITES.items(): y = [r for r in hurt if r["site"] == site]; out[k + "Apart"] = pct(sum(map(apart, y)), len(y))
+known = lambda r: r["cheap"] or r["compare"] or r["site"] in ("store", "decode")                       # known checks without one for the rotation: both checksums, simple checks, comparison after conversion, digests from the cache write on
+if all("cheap" in r for r in x):
+    for k, y in dict({k: [r for r in hurt if r["site"] == site] for k, site in SITES.items()}, Chain=x).items(): out[k + "Known"] = pct(sum(map(known, y)), len(y))
+    for k in MODELS: y = [r for r in x if r["model"] == k]; out[k + "ChainKnown"] = pct(sum(map(known, y)), len(y))
+old = [r for r in load(R / "chain" / "Qwen2.5-7B_mi300x_MXFP8_p1024.json")[1] if r["site"] in CHAIN and r["damaging"]]; out["CoarseN"], out["CoarseEnd"] = num(len(old)), pct(sum(r["receive"] > 12 for r in old), len(old))     # an older run with a coarser format, MXFP8, on one model
 early = [r for r in x if r["site"] in ("project", "rope", "store")]; out["EarlyN"], out["EarlyAbft"], out["EarlyCheap"], out["EarlyKvw"] = num(len(early)), *(pct(sum(r[k] for r in early), len(early)) for k in ("abft", "cheap", "kvwitness"))     # without the two conversions
 wrong = [r for r in x if r["kind"] in ("stale", "swapped")]; out["WrongCheap"], out["WrongEnd"] = num(sum(r["cheap"] for r in wrong)), num(sum(r["tag_end"] for r in wrong)); out["EarlyTag"] = pct(sum(r["tag"] > 8 for r in early), len(early))     # the tag on the BF16 entry, for a handoff without MX
 out["FirstN"], out["FirstKvw"] = num(len(first)), pct(sum(r["kvwitness"] for r in first), len(first))
@@ -176,7 +181,7 @@ if far:
 if not PARTIAL: assert float(out["ChainFull"]) - float(out["ChainEnd"]) < 1 and max(float(out[k + "Full"]) - float(out[k + "End"]) for k in SITES if k + "Full" in out and SITES[k] in CHAIN) < 1.35     # as the paper says
 if far and not PARTIAL: assert out["FarDiffer"] == "0" and len(far) == 12000
 # Simple checks on the second lasting-defect run (repeat.py --simple repeats it), at both servers, with the tightest limits without a false alarm
-low = {k: [] for k in KEYS}
+low, both = {k: [] for k in KEYS}, {k: [] for k in KEYS}
 for m in MODELS.values():
     for p, q in zip(files(R / "repeat_simple" / f"{m}_mi300x_p1024_seed1.json"), files(R / "repeat" / f"{m}_mi300x_p1024_seed1.json")):
         x, old = json.load(open(p))["rows"], json.load(open(q))["rows"]; assert len(x) == len(old)
@@ -184,9 +189,23 @@ for m in MODELS.values():
         top = [[max(r[k][i] for r in x if r["kind"] == "none") for i in range(3)] for k in ("simple", "simple_late")]
         for r in x:
             r["cheap"] = r["product"] > 8 or any(v > t for k, u in zip(("simple", "simple_late"), top) for v, t in zip(r[k], u))
-            for k, kinds in KEYS.items(): low[k] += [r["cheap"]] * (r["damaging"] and r["kind"] in kinds)
+            r["known"] = r["cheap"] or r["compare"] or r["kind"].startswith("table")            # and a digest of the position table, assumed to miss nothing
+            for k, kinds in KEYS.items(): both[k] += [r["known"]] * (r["damaging"] and r["kind"] in kinds); low[k] += [r["cheap"]] * (r["damaging"] and r["kind"] in kinds)
 for k, x in low.items():
-    if x: out[f"New{k}Cheap"] = pct(sum(x), len(x)); assert PARTIAL or num(len(x)) == out[f"New{k}N"]
+    if x: out[f"New{k}Cheap"], out[f"New{k}Known"] = pct(sum(x), len(x)), pct(sum(both[k]), len(x)); assert PARTIAL or num(len(x)) == out[f"New{k}N"]
+# Faults inside vLLM when only the receiver checks (scripts/droplet/receiver_faults.sh)
+got = {}
+for m in SERVED:
+    b = R / "vllm" / f"{m}_faults"; read = lambda p: json.load(open(f"{b}_{p}.json"))["outputs"]; steps = lambda p, e: [x for x in map(json.loads, open(f"{b}_{p}.json.steps")) if x.get("event") == e and not x.get("attempt")][8:]
+    for f in ("clean", "project", "ulp", "encode", "decode", "table"):
+        if len(files(f"{b}_receiver_{f}_decode.json", f"{b}_receiver_clean_decode.json", f"{b}_none_clean_prefill.json")) < 3: continue
+        seen_ok, text_, good, again = [x["ok"] for x in steps(f"receiver_{f}_decode", "receive")], read(f"receiver_{f}_decode"), read("receiver_clean_decode"), read("none_clean_prefill"); assert len(seen_ok) == len(text_) == len(good)
+        want = again if f != "decode" else good                                  # refused for good: computed again; a fault in its own conversion: converted again
+        g = got.setdefault(f, dict(N=0, Caught=0, Wrong=0, PassedChanged=0)); g["N"] += len(text_); g["Caught"] += seen_ok.count(False); g["Wrong"] += sum(x != y for x, y, ok in zip(text_, want, seen_ok) if not ok); g["PassedChanged"] += sum(x != y for x, y, ok in zip(text_, good, seen_ok) if ok)
+    if len(files(f"{b}_kvwitness_table_prefill.json.steps", f"{b}_none_table_decode.json")) == 2:
+        g = got["table"]; g["Sender"] = g.get("Sender", 0) + sum(not x["ok"] for x in steps("kvwitness_table_prefill", "send")); g["Open"] = g.get("Open", 0) + sum(x != y for x, y in zip(read("none_table_decode"), read("none_clean_decode")))
+for f, g in got.items(): out |= {f"Rcv{f.title()}{k}": num(v) for k, v in (g | dict(Passed=g["N"] - g["Caught"])).items()}
+if got: out["RcvAgain"] = num(sum(g["Caught"] for f, g in got.items() if f != "decode")); out["RcvAgainWrong"] = num(sum(g["Wrong"] for g in got.values()))
 # Only the receiver checks (serve.py with KVW_FOURTH=receiver)
 bare_s, bare_r, bare_p, bare_all = [], [], [], []
 for k, m in MODELS.items():
