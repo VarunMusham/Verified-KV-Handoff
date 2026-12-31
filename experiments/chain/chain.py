@@ -35,7 +35,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen2.5-7B"); ap.add_argument("--prompt", type=int, default=1024); ap.add_argument("--cont", type=int, default=24)
 ap.add_argument("--prompts", type=int, default=100); ap.add_argument("--groups", type=int, default=6); ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--format", default="MXINT8", choices=[f for f in FORMATS])
-ap.add_argument("--rescore", help="an earlier result file: inject the same faults, compute only the checks again and take the damage from the file")
+ap.add_argument("--rescore", help="an earlier result file: inject the same faults, compute only the checks of the K and V path again and take the rest from the file")
 a = ap.parse_args(); P, F, GROUP, RERUNS = a.prompt, FORMATS[a.format], 512, (1, 2, 3, 5, 8)
 LAST = VALUES[:1] + VALUES[2:] + ("scale_bit",)
 ROWS = [(s, k) for s in ("upstream", "project", "project_tag", "rope", "store") for k in VALUES if (s, k) != ("project_tag", "stale")]
@@ -91,7 +91,9 @@ def main():
             others.append((l, name)); make = TagMaker(p.weight, p.bias, p.out_features // GROUP); u = tag_vectors(GROUP, DEV)
             def hook(_m, inp, out, key=(l, name), make=make, u=u):
                 if not now["watch"]: return None
-                out = out.clone(); tags = make(inp[0]); hit(out, key)
+                out = out.clone(); hit(out, key)
+                if a.rescore: return out
+                tags = make(inp[0])
                 now["upstream"] = torch.maximum(now["upstream"], score(out.unflatten(-1, (-1, GROUP)).transpose(1, 2), tags, u).amax((1, 2)))
                 return out
             p.register_forward_hook(hook)
@@ -136,12 +138,11 @@ def main():
         now["keep"] = {}; clean = prefill(ids, R); raw, now["keep"] = now["keep"], None
         donor = dict(raw=raw, kv=[x[:, 0].clone() for x in clean])
         if old is None: old = donor; continue
-        assert all(torch.equal(x, y) for x, y in zip(clean, prefill(ids, R))), "two identical batches differ"
+        assert before or all(torch.equal(x, y) for x, y in zip(clean, prefill(ids, R))), "two identical batches differ"
         ref = None if before else logp(trip(clean), ids); reruns = []
         for n in () if before else RERUNS:
             kl, top = moved(ref[:1], logp(trip(prefill(ids, n)), ids)[:1]); reruns.append((round(kl[0], 6), top[0]))
-        clean_rows.append(dict(prompt=s, domain=domain, reruns=before["clean"][s]["reruns"] if before else reruns, simple=simple([x[:, :1] for x in clean])[0]))
-        assert not before or clean_rows[-1] == before["clean"][s], f"prompt {s} differs from the earlier run"
+        clean_rows.append(dict(prompt=s, domain=domain, reruns=before["clean"][s]["reruns"] if before else reruns, simple=before["clean"][s]["simple"] if before else simple([x[:, :1] for x in clean])[0]))
         for g in range(a.groups):
             plan, info, late = {}, [], []
             for r, (site, kind) in enumerate(ROWS):
@@ -176,12 +177,14 @@ def main():
                 for l in range(L):
                     tag = torch.maximum(tag, score(kv[j][l], g_[l], check[j], roundings=rounds[j]).amax((1, 2))); rx = torch.maximum(rx, score(v[l], g_[l], check[j], noise=sealed[l]).amax((1, 2)))
                 got.append(v)
-            cheap = simple(kv); value = lambda x: [round(min(y, 1e9), 3) for y in x.tolist()]
-            if before: was = [dict(zip(before["columns"], x)) for x in before["rows"][len(rows):len(rows) + R]]; kl, top = [x["kl"] for x in was], [x["top1"] for x in was]
-            else: kl, top = moved(ref, logp(got, ids))
-            for i, k, t1, *e in zip(info, kl, top, value(now["upstream"]), value(now["abft"]), value(tag), compared.tolist(), value(rx), cheap):
+            value = lambda x: [round(min(y, 1e9), 3) for y in x.tolist()]
+            if before: was = [dict(zip(before["columns"], x)) for x in before["rows"][len(rows):len(rows) + R]]; kl, top, cheap = ([x[k] for x in was] for k in ("kl", "top1", "simple"))
+            else: cheap = simple(kv); kl, top = moved(ref, logp(got, ids))
+            for i, k, t1, *e in zip(info, kl, top, [x["upstream"] for x in was] if before else value(now["upstream"]), value(now["abft"]), value(tag), compared.tolist(), value(rx), cheap):
                 rows.append(i | dict(prompt=s, kl=round(k, 6), top1=t1, upstream=e[0], abft=e[1], tag=e[2], compare=e[3], receive=e[4], simple=[round(min(y, 1e9), 3) for y in e[5]]))
-            if before: assert all(x[k] == y[k] for x, y in zip(rows[-R:], was) for k in x if k not in ("tag", "receive")), f"prompt {s}: a fault differs from the earlier run"
+            if before:                                                       # same faults, same check of the product up to float32 rounding, same comparison after conversion
+                same = lambda k, x, y: abs(x - y) <= 1e-5 * abs(y) + 2e-3 if k == "abft" else x == y
+                assert all(same(k, x[k], y[k]) for x, y in zip(rows[-R:], was) for k in x if k not in ("tag", "receive")), f"prompt {s}: a fault differs from the earlier run"
         old = donor
         if s % 5 == 0:
             print(f"prompt {s}, {time.time() - t0:.0f}s", flush=True)
