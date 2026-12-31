@@ -46,7 +46,7 @@ x = [r for r in hurt if r["site"] in CHAIN]; first = [r for r in every if r["fir
 out["TrialN"], out["ChainN"], out["ChainMiss"] = num(len(every)), num(len(x)), num(sum(not r["kvwitness"] for r in x))
 for c, key in dict(Abft="abft", Simple="simple", Kvw="kvwitness", End="tag_end").items(): out["Chain" + c] = pct(sum(r[key] for r in x), len(x))
 out["FirstN"], out["FirstKvw"] = num(len(first)), pct(sum(r["kvwitness"] for r in first), len(first))
-slip = [r for r in every if r["site"] in CHAIN and r["changed"] and not r["kvwitness"]]; ctrl = [r for r in every if r["site"] == "ulp"]
+slip = [r for r in every if r["site"] in CHAIN and r["changed"] and not r["kvwitness"]]; ctrl = [r for r in every if r["site"] == "ulp" and r["changed"]]      # both count only what changed the output
 for k, x in dict(Slip=slip, Control=ctrl).items():
     if not x and PARTIAL: continue
     byp = {}
