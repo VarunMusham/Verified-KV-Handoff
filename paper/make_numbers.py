@@ -11,9 +11,9 @@ from summarize import KL, load, seen  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("vllm_summary", ROOT / "experiments" / "vllm" / "summarize.py"); speed = importlib.util.module_from_spec(spec); spec.loader.exec_module(speed)
 MODELS = dict(Qwen="Qwen2.5-7B", QwenBig="Qwen2.5-14B", QwenNew="Qwen3-8B", Mistral="Mistral-7B-v0.1", Falcon="Falcon3-7B-Base")
-SITES = dict(Project="project", Repeat="project_tag", Rope="rope", Store="store", Encode="encode", Decode="decode", Other="upstream")
+SITES = dict(Project="project", Rope="rope", Store="store", Encode="encode", Decode="decode", Other="upstream")
 SERVED = "Qwen2.5-7B", "Qwen3-8B"      # models with further runs inside vLLM
-CHAIN = ("project", "project_tag", "rope", "store", "encode", "decode")
+CHAIN = ("project", "rope", "store", "encode", "decode")      # not project_tag: it damaged one of the two tags only, so it says little about a unit that breaks both
 FORMAT = "MXINT8"; PARTIAL = "--partial" in sys.argv; out = {}
 num = lambda n: f"{n:,}".replace(",", "{,}")
 
@@ -45,18 +45,22 @@ for k, s in SITES.items():
 for k, m in MODELS.items():
     for p in files(R / "chain_receiver" / f"{m}_mi300x_{FORMAT}_p1024.json"):
         d = json.load(open(p)); top = [max(c[i] for c in d["clean"]) for i in range(3)]; own = [r for r in every if r["model"] == k]
-        for i, v in d["rows"]: assert own[i]["site"] in CHAIN[4:]; own[i]["simple_late"] = any(x > y for x, y in zip(v, top))
-if all("simple_late" in r for r in every if r["site"] in CHAIN[4:]):
+        for i, v in d["rows"]: assert own[i]["site"] in CHAIN[3:]; own[i]["simple_late"] = any(x > y for x, y in zip(v, top))
+if all("simple_late" in r for r in every if r["site"] in CHAIN[3:]):
     for r in every: r["simple"] |= r.get("simple_late", False); r["cheap"] = r["simple"] or r["abft"]                    # simple checks at both servers, then together with both checksums
     x = [r for r in hurt if r["site"] in CHAIN]; w = [r for r in x if r["kind"] in ("stale", "swapped")]
     out["ChainCheap"], out["CheapMiss"], out["SimpleBoth"] = pct(sum(r["cheap"] for r in x), len(x)), num(sum(not r["cheap"] for r in x)), pct(sum(r["simple"] for r in x), len(x))
     out["WrongN"], out["WrongSimple"], out["WrongKvw"] = num(len(w)), num(sum(r["simple"] for r in w)), num(sum(r["kvwitness"] for r in w))
-    assert all(r["kvwitness"] for r in w)                                                                               # the paper says that all of these were caught
+    assert all(r["kvwitness"] for r in w) and all(r["kvwitness"] for r in x if r["kl"] > 0.1)                                                                               # the paper says that all of these were caught
     for k, site in SITES.items(): y = [r for r in hurt if r["site"] == site]; out[k + "Cheap"] = pct(sum(r["cheap"] for r in y), len(y))
     for k in MODELS: y = [r for r in x if r["model"] == k]; out[k + "ChainCheap"] = pct(sum(r["cheap"] for r in y), len(y))
 x = [r for r in hurt if r["site"] in CHAIN]; first = [r for r in every if r["first_rule"] and r["site"] in CHAIN]
-out["TrialN"], out["ChainN"], out["ChainMiss"] = num(len(every)), num(len(x)), num(sum(not r["kvwitness"] for r in x))
+out["TrialN"], out["ChainN"], out["ChainMiss"] = num(sum(r["site"] in CHAIN for r in every)), num(len(x)), num(sum(not r["kvwitness"] for r in x))
 for c, key in dict(Abft="abft", Simple="simple", Kvw="kvwitness", End="tag_end").items(): out["Chain" + c] = pct(sum(r[key] for r in x), len(x))
+loud = [r for r in x if r["kl"] > 0.1]; out["LoudN"], out["LoudCheap"], out["LoudKvw"], out["LoudEnd"] = num(len(loud)), pct(sum(r["cheap"] for r in loud), len(loud)), pct(sum(r["kvwitness"] for r in loud), len(loud)), pct(sum(r["tag_end"] for r in loud), len(loud))
+bare = lambda r: r["abft"] or r["compare"] or r["site"] == "decode"                                 # the product checksum, the comparison and the digest, but no tag on the entry
+out["NoTag"] = pct(sum(map(bare, x)), len(x)); out["OnlyReceiver"] = num(sum(r["kvwitness"] and not (bare(r) or r["tag"] > 8 or r["before"] > 8) for r in x))
+if not PARTIAL: assert out["OnlyReceiver"] == "0"                                                    # the paper says so
 out["FirstN"], out["FirstKvw"] = num(len(first)), pct(sum(r["kvwitness"] for r in first), len(first))
 slip = [r for r in every if r["site"] in CHAIN and r["changed"] and not r["kvwitness"]]; ctrl = [r for r in every if r["site"] == "ulp" and r["changed"]]      # both count only what changed the output
 for k, x in dict(Slip=slip, Control=ctrl).items():
@@ -81,6 +85,8 @@ for t, name in ((512, "Short"), (8192, "Long")):
     x = []
     for b in (R / "vllm" / f"{m}_t{t}" for m in SERVED):
         if len(files(f"{b}_plain.json", f"{b}_prefill.json")) == 2: x.append(100 * speed.paired(f"{b}_prefill.json")["kvwitness"][0] / json.load(open(f"{b}_plain.json"))["median_ms"])
+    y = [100 * speed.paired(f"{R}/vllm/{m}_t{t}_prefill.json")["layers"][0] / json.load(open(f"{R}/vllm/{m}_t{t}_plain.json"))["median_ms"] for m in SERVED] if len(x) == 2 else []
+    if y: out[name + "LayersLow"], out[name + "LayersHigh"] = span(y, ".0f")
     if x: out[name + "ShareLow"], out[name + "ShareHigh"] = span(x, ".0f")
 twice = [json.load(open(p))["median_ms"] for p in files(*(R / "baselines" / f"{m}_mi300x_recompute_t2048.json" for m in MODELS.values()))]
 if twice: (out["TwiceLow"], out["TwiceHigh"]), (out["TagLow"], out["TagHigh"]) = span([t["recompute"] for t in twice]), span([t["tag"] for t in twice])
@@ -111,17 +117,21 @@ for f, (a, b) in n.items(): out[f"Serve{f.title()}Caught"], out[f"Serve{f.title(
 
 # What the payload format does to fault-free output: share of prompts whose next distribution moves by more than 0.01
 shift = {p.name[:-len("_mi300x.json")]: 100 * json.load(open(p))["formats"][FORMAT]["above_001"] for p in files(*(R / "format" / f"{m}_mi300x.json" for m in MODELS.values()))}
+other = [100 * json.load(open(p))["formats"]["MXFP8"]["above_001"] for p in files(*(R / "format" / f"{m}_mi300x.json" for m in MODELS.values()))]
+if other: out["FormatOther"] = f"{max(other):.0f}"
 if len(shift) == 5: out["FormatWorst"] = f"{shift.pop(MODELS['Qwen']):.0f}"; out["FormatRest"] = f"{max(shift.values()):.1f}"
 
 # Clean runs
 clean = [json.load(open(p)) for p in files(*(R / "clean" / f"{m}_mi300x{text}.json" for m in MODELS.values() for text in ("", "_fresh")))]    # the default text, and text that no earlier run had touched
 if len(clean) == 2 * len(MODELS):
     limit = lambda k: 8 if k.startswith(("BF16", "layer")) else 12
-    out["CleanBillions"] = f"{sum(v for d in clean for v in d['checks'].values()) / 1e9:.1f}"; out["CleanAlarms"] = num(sum(sum(h[limit(k) * 10:]) for d in clean for k, h in d["histogram"].items()))
+    used = lambda k: k.startswith(("BF16", FORMAT))                          # what the default record checks: keys and values, in BF16 and in the payload format
+    out["CleanBillions"] = f"{sum(v for d in clean for k, v in d['checks'].items() if used(k)) / 1e9:.1f}"; out["CleanPrefills"] = num(sum(sum(d["prompts"].values()) for d in clean)); out["CleanFresh"] = f"{100 * sum(sum(d['prompts'].values()) for d in clean[1::2]) / sum(sum(d['prompts'].values()) for d in clean):.0f}"; out["CleanAlarms"] = num(sum(sum(h[limit(k) * 10:]) for d in clean for k, h in d["histogram"].items()))
     for name, start in dict(BF="BF16", MX=FORMAT, Layer="layer").items():
         top = [v["score"] for d in clean for k, v in d["highest"].items() if k.startswith(start)]
         if top or not PARTIAL: out["CleanMax" + name] = f"{max(top):.1f}"
 
+if not PARTIAL: assert out["CleanAlarms"] == "0"
 contact = ROOT / "paper" / "contact.txt"                                     # local file, not in the repository
 out["Contact"] = contact.read_text(encoding="utf-8").strip() if contact.exists() else ""
 if PARTIAL:

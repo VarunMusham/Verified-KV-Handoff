@@ -165,3 +165,17 @@ def test_tag_follows_a_key_norm(kv):
     assert score(norm(raw), tags, u, roundings=4).max() < 8
     bad = raw.clone(); bad[1, 5, :32] = 0
     assert score(norm(bad), normalise(TagMaker(w, None, H, gain)(x), bad, 1e-6), u, roundings=4)[1, 5] > 8
+
+
+@pytest.mark.parametrize("fault", ["shifted", "sign", "scaled"])
+def test_only_the_receiver_can_see_a_wrong_rotation(fault):
+    """The sender rotates the key and the check vector with the same table, so its own tag still matches. The receiver has a table of its own."""
+    torch.manual_seed(0); D, T = 128, 64; k = (torch.randn(T, D) * 3).to(torch.bfloat16); tags = k.float() @ tag_vectors(D, "cpu").T
+    angle = torch.outer(torch.arange(T).float(), 10000.0 ** (-torch.arange(D // 2) / (D // 2))); angle = torch.cat((angle, angle), -1); good = angle.cos(), angle.sin()
+    cos, sin = (x.roll(1, 0) for x in good) if fault == "shifted" else (good[0].clone(), good[1])
+    if fault == "sign": cos[:, [3, 3 + D // 2]] *= -1
+    if fault == "scaled": cos[:, [3, 3 + D // 2]] *= 16; sin = sin.clone(); sin[:, [3, 3 + D // 2]] *= 16
+    wrong = apply_rope(k.float(), cos, sin).to(torch.bfloat16); own = rope_check_vectors(cos, sin) / (cos * cos + sin * sin)[:, None]
+    assert score(wrong, tags, own).max() < 8                                # the sender's own check passes
+    assert score(wrong, tags, rope_check_vectors(*good)).max() > 12         # the receiver's does not
+    assert score(apply_rope(k.float(), *good).to(torch.bfloat16), tags, rope_check_vectors(*good)).max() < 8
