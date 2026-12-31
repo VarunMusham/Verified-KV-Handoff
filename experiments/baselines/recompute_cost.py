@@ -35,14 +35,19 @@ def timed(fn):
 def main():
     model = AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.bfloat16).to(dev).eval(); c = model.config
     H = c.num_key_value_heads; jobs = []
-    def hook(p, inp, out): jobs.append((p, inp[0].clone(), out.clone(), TagMaker(p.weight, p.bias, H)))
+    normed = {id(l.self_attn.k_proj) for l in model.model.layers if hasattr(l.self_attn, "k_norm")}     # these keys are checked twice, before the norm and in the cache
+    def hook(p, inp, out):
+        n = 1 + (id(p) in normed); jobs.append((p, inp[0].clone(), out.clone(), TagMaker(torch.cat([p.weight] * n), None if p.bias is None else torch.cat([p.bias] * n), H * n)))
     for layer in model.model.layers:
         for p in (layer.self_attn.k_proj, layer.self_attn.v_proj): p.register_forward_hook(hook)
     model(torch.randint(1000, c.vocab_size, (1, a.tokens), device=dev), use_cache=False, logits_to_keep=1)
     done, u = list(jobs), tag_vectors(c.hidden_size // c.num_attention_heads, dev)
     heads = torch.stack([y[0].unflatten(-1, (H, -1)).transpose(0, 1) for _, _, y, _ in done])
     linear = torch.nn.functional.linear
-    steps = {"tag": lambda: check(heads, torch.stack([m(x)[0] for _, x, _, m in done]), u),
+    def tag():
+        t = [m(x)[0] for _, x, _, m in done]; z = check(heads, torch.stack([y[:H] for y in t]), u)
+        return torch.maximum(z, check(heads[::2], torch.stack([y[H:] for y in t[::2]]), u)) if normed else z
+    steps = {"tag": tag,
              "recompute": lambda: torch.stack([differ(linear(x, p.weight, p.bias), y) for p, x, y, _ in done]).any()}
     first = {k: f().item() for k, f in steps.items()}
     for f in steps.values(): f(); f()

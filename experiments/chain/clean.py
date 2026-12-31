@@ -35,8 +35,10 @@ def main():
         at = layer.self_attn
         for j, p in enumerate((at.k_proj, at.v_proj)):
             norm = at.k_norm if normed and j == 0 else None
-            def hook(_m, inp, out, l=l, j=j, norm=norm, make=TagMaker(p.weight, p.bias, H, None if norm is None else norm.weight)):
-                t = make(inp[0]); tags[l, j] = (t if norm is None else normalise(t, out.unflatten(-1, (H, D)).transpose(1, 2), norm.variance_epsilon))[0]
+            def hook(_m, inp, out, l=l, j=j, norm=norm, make=TagMaker(p.weight, p.bias, H, None if norm is None else norm.weight), plain=TagMaker(p.weight, p.bias, H) if norm is not None else None, u=tag_vectors(D, DEV)):
+                t = make(inp[0])
+                if norm is not None: raw = out.unflatten(-1, (H, D)).transpose(1, 2); count("BF16 K before norm", score(raw[0], plain(inp[0])[0], u), now["where"] + [l]); t = normalise(t, raw, norm.variance_epsilon)
+                tags[l, j] = t[0]
             p.register_forward_hook(hook)
         for name, p in (("q", at.q_proj), ("o", at.o_proj), ("gate", layer.mlp.gate_proj), ("up", layer.mlp.up_proj), ("down", layer.mlp.down_proj)):
             def hook(_m, inp, out, l=l, name=name, make=TagMaker(p.weight, p.bias, p.out_features // GROUP), u=tag_vectors(GROUP, DEV)):

@@ -72,7 +72,9 @@ class TagMaker:
 def normalise(tags, raw, eps):
     """Tags [..., H, T, 2] of a projection that is followed by RMSNorm; raw [..., H, T, D] is the projection output.
 
-    The scale is computed here a second time, so a fault in the norm itself also breaks the match.
+    The scale is computed here a second time, so a fault in the norm itself also breaks the match. A fault before the norm
+    can escape: an error in a value that the norm's gain ignores, or one so large that its square overflows, shrinks the
+    whole key and its tag alike. The sender must therefore also check raw with plain tags, score(raw, tags, tag_vectors(D)).
     """
     return tags * torch.rsqrt(raw.float().square().mean(-1, keepdim=True) + eps)
 

@@ -135,6 +135,18 @@ def test_keys_and_values_can_share_one_tag_maker():
     assert torch.allclose(both, apart, rtol=1e-4, atol=1e-3)
 
 
+@pytest.mark.parametrize("value", [500.0, 1.7e38])
+def test_check_before_a_key_norm_finds_what_the_norm_hides(value):
+    """A large error where the gain is zero, or one whose square overflows, shrinks key and tag alike: only the check before the norm sees it."""
+    torch.manual_seed(1); H, D, hidden, T = 4, 128, 256, 64; u = tag_vectors(D)
+    w = (torch.randn(H * D, hidden) / hidden**0.5).to(torch.bfloat16); x = torch.randn(T, hidden).to(torch.bfloat16); gain = 1 + torch.rand(D); gain[7] = 0; gain = gain.to(torch.bfloat16)
+    raw = (x.float() @ w.float().T).to(torch.bfloat16).view(T, H, D).transpose(0, 1); plain = TagMaker(w, None, H)(x)
+    def norm(y): return (gain.float() * y.float() * torch.rsqrt(y.float().square().mean(-1, keepdim=True) + 1e-6)).to(torch.bfloat16)
+    bad = raw.clone(); bad[1, 5, 7] = value
+    assert norm(bad)[1, 5].abs().max() < 0.2 * norm(raw)[1, 5].abs().max()                                                       # the cached key is badly wrong
+    assert score(norm(bad), normalise(TagMaker(w, None, H, gain)(x), bad, 1e-6), u, roundings=4)[1, 5] < 8                     # and its tag agrees with it
+    before = score(bad, plain, u); assert before[1, 5] > 8 and score(raw, plain, u).max() < 8
+
 def test_tag_follows_a_key_norm(kv):
     """Qwen3 applies RMSNorm to each head's keys between the projection and RoPE."""
     torch.manual_seed(1); H, D, hidden, T = 4, 128, 256, 64

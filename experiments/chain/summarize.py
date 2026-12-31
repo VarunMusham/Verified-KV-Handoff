@@ -6,7 +6,8 @@
                 By construction it finds every change by a fault that does not repeat, and nothing that does
     simple      range, zero count and norm of the cached entry, with the tightest limits that raise no alarm on any clean prompt of the test
                 itself, which is better than a real deployment could choose them
-    kvwitness   tag on the cached entry, comparison after encoding, digest of the decoded values, tag again at the receiver
+    kvwitness   tag on the cached entry, comparison after encoding, digest of the decoded values, tag again at the receiver. Where a norm
+                follows the key projection (Qwen3), also the tag of the key before the norm, whose score chain.py records as abft
     +layers     the same, and the tag check on every other linear layer
     tag_end     only one check of the tag, at the receiver, after everything
 
@@ -22,7 +23,9 @@ def load(path):
     d = json.load(open(path)); rows = [dict(zip(d["columns"], r)) for r in d["rows"]]
     floor = {c["prompt"]: max([KL] + [k for k, _ in c["reruns"]]) for c in d["clean"]}
     limit = [max(c["simple"][i] for c in d["clean"]) for i in range(3)]
+    normed = "Qwen3" in d["model"]                                          # for values, abft is the same check as the tag on the cached entry
     for r in rows:
+        r["before"] = r["abft"] if normed else 0
         r["simple"] = any(x > y for x, y in zip(r["simple"], limit))
         r["damaging"] = r["kl"] > floor[r["prompt"]]; r["first_rule"] = r["kl"] > KL or r["top1"]; r["changed"] = r["kl"] > 0
     return d, rows
@@ -30,7 +33,7 @@ def load(path):
 
 def seen(r):
     tag, late = r["tag"] > BF16, r["site"] == "decode"
-    k = tag or r["compare"] or (late and r["changed"]) or r["receive"] > MX
+    k = tag or r["before"] > BF16 or r["compare"] or (late and r["changed"]) or r["receive"] > MX
     return dict(abft=r["abft"] > BF16, simple=r["simple"], kvwitness=k, layers=k or r["upstream"] > BF16, tag_end=r["receive"] > MX)
 
 
