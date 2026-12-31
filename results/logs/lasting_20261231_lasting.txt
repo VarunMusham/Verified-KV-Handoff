@@ -1,0 +1,256 @@
+== experiments/repeat/repeat.py --model Qwen/Qwen2.5-7B --seed 1 --skip 40 15:00
+prompt 0, 12s
+prompt 1, 18s
+prompt 2, 24s
+prompt 3, 30s
+prompt 4, 36s
+prompt 5, 43s
+prompt 6, 49s
+prompt 7, 55s
+prompt 8, 61s
+prompt 9, 67s
+prompt 10, 73s
+prompt 11, 79s
+prompt 12, 85s
+prompt 13, 91s
+prompt 14, 98s
+prompt 15, 104s
+prompt 16, 110s
+prompt 17, 116s
+prompt 18, 122s
+prompt 19, 128s
+prompt 20, 134s
+prompt 21, 140s
+prompt 22, 146s
+prompt 23, 152s
+prompt 24, 159s
+prompt 25, 165s
+prompt 26, 171s
+prompt 27, 177s
+prompt 28, 183s
+prompt 29, 189s
+prompt 30, 195s
+prompt 31, 201s
+prompt 32, 208s
+prompt 33, 214s
+prompt 34, 220s
+prompt 35, 226s
+prompt 36, 232s
+prompt 37, 238s
+prompt 38, 244s
+prompt 39, 250s
+defect          all damaging | caught, of the damaging: product, rotate twice, no-tag chain, sender tag, receiver tag, KVWitness, KVWitness and all tokens together
+none           1200     1200 | 0 0 0 0 0 0 0 | highest scores 2.927 3.786 5.119 1.018 1.331
+table_bit       240      110 | 14 0 14 14 92 92 103 | highest scores
+table_row       240       33 | 0 0 0 0 33 33 33 | highest scores
+table_shift     240      213 | 0 0 0 0 213 213 213 | highest scores
+rope_lane       240      139 | 27 0 27 136 128 136 137 | highest scores
+project_lane    240      124 | 123 0 123 123 119 123 124 | highest scores
+REPEAT_DONE
+== experiments/repeat/repeat.py --model Qwen/Qwen3-8B --seed 1 --skip 40 15:05
+prompt 0, 14s
+prompt 1, 22s
+prompt 2, 30s
+prompt 3, 38s
+prompt 4, 46s
+prompt 5, 54s
+prompt 6, 62s
+prompt 7, 70s
+prompt 8, 78s
+prompt 9, 86s
+prompt 10, 94s
+prompt 11, 102s
+prompt 12, 110s
+prompt 13, 118s
+prompt 14, 126s
+prompt 15, 134s
+prompt 16, 142s
+prompt 17, 150s
+prompt 18, 158s
+prompt 19, 166s
+prompt 20, 174s
+prompt 21, 182s
+prompt 22, 190s
+prompt 23, 198s
+prompt 24, 206s
+prompt 25, 214s
+prompt 26, 222s
+prompt 27, 230s
+prompt 28, 238s
+prompt 29, 246s
+prompt 30, 254s
+prompt 31, 262s
+prompt 32, 270s
+prompt 33, 278s
+prompt 34, 286s
+prompt 35, 294s
+prompt 36, 302s
+prompt 37, 310s
+prompt 38, 318s
+prompt 39, 326s
+defect          all damaging | caught, of the damaging: product, rotate twice, no-tag chain, sender tag, receiver tag, KVWitness, KVWitness and all tokens together
+none           1200     1200 | 0 0 0 0 0 0 0 | highest scores 3.044 3.956 5.345 0.99 1.42
+table_bit       240      122 | 14 0 14 16 106 106 112 | highest scores
+table_row       240       36 | 0 0 0 0 36 36 36 | highest scores
+table_shift     240      213 | 0 0 0 0 213 213 213 | highest scores
+rope_lane       240      134 | 27 0 27 133 130 133 134 | highest scores
+project_lane    240      116 | 114 0 114 105 103 105 105 | highest scores
+REPEAT_DONE
+== experiments/repeat/repeat.py --model mistralai/Mistral-7B-v0.1 --seed 1 --skip 40 15:11
+prompt 0, 13s
+prompt 1, 20s
+prompt 2, 28s
+prompt 3, 35s
+prompt 4, 42s
+prompt 5, 49s
+prompt 6, 57s
+prompt 7, 64s
+prompt 8, 71s
+prompt 9, 78s
+prompt 10, 86s
+prompt 11, 93s
+prompt 12, 100s
+prompt 13, 107s
+prompt 14, 115s
+prompt 15, 122s
+prompt 16, 129s
+prompt 17, 136s
+prompt 18, 144s
+prompt 19, 151s
+prompt 20, 158s
+prompt 21, 165s
+prompt 22, 173s
+prompt 23, 180s
+prompt 24, 187s
+prompt 25, 194s
+prompt 26, 202s
+prompt 27, 209s
+prompt 28, 216s
+prompt 29, 223s
+prompt 30, 231s
+prompt 31, 238s
+prompt 32, 245s
+prompt 33, 252s
+prompt 34, 260s
+prompt 35, 267s
+prompt 36, 274s
+prompt 37, 281s
+prompt 38, 289s
+prompt 39, 296s
+defect          all damaging | caught, of the damaging: product, rotate twice, no-tag chain, sender tag, receiver tag, KVWitness, KVWitness and all tokens together
+none           1200     1200 | 0 0 0 0 0 0 0 | highest scores 3.086 4.149 5.525 1.062 1.322
+table_bit       240       70 | 14 0 14 14 69 69 70 | highest scores
+table_row       240       16 | 0 0 0 0 16 16 16 | highest scores
+table_shift     240      199 | 0 0 0 0 199 199 199 | highest scores
+rope_lane       240      122 | 27 0 27 122 122 122 122 | highest scores
+project_lane    240      110 | 110 0 110 110 109 110 110 | highest scores
+REPEAT_DONE
+== experiments/repeat/repeat.py --model tiiuae/Falcon3-7B-Base --seed 1 --skip 40 15:16
+prompt 0, 14s
+prompt 1, 21s
+prompt 2, 27s
+prompt 3, 34s
+prompt 4, 40s
+prompt 5, 47s
+prompt 6, 53s
+prompt 7, 60s
+prompt 8, 66s
+prompt 9, 73s
+prompt 10, 79s
+prompt 11, 86s
+prompt 12, 92s
+prompt 13, 99s
+prompt 14, 105s
+prompt 15, 112s
+prompt 16, 118s
+prompt 17, 125s
+prompt 18, 131s
+prompt 19, 138s
+prompt 20, 144s
+prompt 21, 151s
+prompt 22, 157s
+prompt 23, 164s
+prompt 24, 170s
+prompt 25, 177s
+prompt 26, 183s
+prompt 27, 190s
+prompt 28, 196s
+prompt 29, 203s
+prompt 30, 209s
+prompt 31, 216s
+prompt 32, 222s
+prompt 33, 229s
+prompt 34, 235s
+prompt 35, 242s
+prompt 36, 248s
+prompt 37, 255s
+prompt 38, 261s
+prompt 39, 268s
+defect          all damaging | caught, of the damaging: product, rotate twice, no-tag chain, sender tag, receiver tag, KVWitness, KVWitness and all tokens together
+none           1200     1200 | 0 0 0 0 0 0 0 | highest scores 2.987 3.83 4.939 1.02 1.434
+table_bit       240       66 | 14 0 14 14 60 60 63 | highest scores
+table_row       240       21 | 0 0 0 0 21 21 21 | highest scores
+table_shift     240      210 | 0 0 0 0 210 210 210 | highest scores
+rope_lane       240      127 | 27 0 27 127 127 127 127 | highest scores
+project_lane    240      110 | 110 0 110 110 110 110 110 | highest scores
+REPEAT_DONE
+== experiments/repeat/repeat.py --model Qwen/Qwen2.5-14B --seed 1 --skip 40 15:20
+prompt 0, 17s
+prompt 1, 29s
+prompt 2, 42s
+prompt 3, 54s
+prompt 4, 66s
+prompt 5, 79s
+prompt 6, 91s
+prompt 7, 103s
+prompt 8, 115s
+prompt 9, 128s
+prompt 10, 140s
+prompt 11, 152s
+prompt 12, 165s
+prompt 13, 177s
+prompt 14, 189s
+prompt 15, 202s
+prompt 16, 214s
+prompt 17, 226s
+prompt 18, 238s
+prompt 19, 251s
+prompt 20, 263s
+prompt 21, 275s
+prompt 22, 288s
+prompt 23, 300s
+prompt 24, 312s
+prompt 25, 325s
+prompt 26, 337s
+prompt 27, 349s
+prompt 28, 361s
+prompt 29, 374s
+prompt 30, 386s
+prompt 31, 398s
+prompt 32, 411s
+prompt 33, 423s
+prompt 34, 435s
+prompt 35, 448s
+prompt 36, 460s
+prompt 37, 472s
+prompt 38, 484s
+prompt 39, 497s
+defect          all damaging | caught, of the damaging: product, rotate twice, no-tag chain, sender tag, receiver tag, KVWitness, KVWitness and all tokens together
+none           1200     1200 | 0 0 0 0 0 0 0 | highest scores 3.07 3.902 5.23 1.029 1.356
+table_bit       240       95 | 14 0 14 14 89 89 94 | highest scores
+table_row       240       12 | 0 0 0 0 12 12 12 | highest scores
+table_shift     240      199 | 0 0 0 0 199 199 199 | highest scores
+rope_lane       240      128 | 27 0 27 128 127 128 128 | highest scores
+project_lane    240      116 | 116 0 116 116 114 116 116 | highest scores
+REPEAT_DONE
+== experiments/baselines/chain_cost.py --model Qwen/Qwen2.5-7B 15:29
+{"commit": "6aba6ac5427c6e7f1086d7120096a2a806338d36", "model": "Qwen/Qwen2.5-7B", "hardware": "AMD Instinct MI300X VF", "tokens": 2048, "reps": 20, "clean_max_score": {"tag": 3.26, "tag_all": 4.18, "separate": 2.84}, "median_ms": {"tag": 1.852, "tag_all": 1.877, "separate": 2.284}, "range_ms": {"tag": [1.782, 2.523], "tag_all": [1.812, 2.267], "separate": [2.186, 2.678]}}
+== experiments/baselines/chain_cost.py --model Qwen/Qwen3-8B 15:30
+{"commit": "6aba6ac5427c6e7f1086d7120096a2a806338d36", "model": "Qwen/Qwen3-8B", "hardware": "AMD Instinct MI300X VF", "tokens": 2048, "reps": 20, "clean_max_score": {"tag": 3.62, "tag_all": 3.91, "separate": 2.97}, "median_ms": {"tag": 2.906, "tag_all": 2.985, "separate": 4.872}, "range_ms": {"tag": [2.871, 3.083], "tag_all": [2.923, 3.332], "separate": [4.763, 5.335]}}
+== experiments/baselines/chain_cost.py --model mistralai/Mistral-7B-v0.1 15:30
+{"commit": "6aba6ac5427c6e7f1086d7120096a2a806338d36", "model": "mistralai/Mistral-7B-v0.1", "hardware": "AMD Instinct MI300X VF", "tokens": 2048, "reps": 20, "clean_max_score": {"tag": 3.56, "tag_all": 3.98, "separate": 2.85}, "median_ms": {"tag": 2.179, "tag_all": 2.166, "separate": 2.689}, "range_ms": {"tag": [1.999, 2.467], "tag_all": [2.018, 2.572], "separate": [2.524, 3.304]}}
+== experiments/baselines/chain_cost.py --model tiiuae/Falcon3-7B-Base 15:30
+{"commit": "6aba6ac5427c6e7f1086d7120096a2a806338d36", "model": "tiiuae/Falcon3-7B-Base", "hardware": "AMD Instinct MI300X VF", "tokens": 2048, "reps": 20, "clean_max_score": {"tag": 3.22, "tag_all": 3.67, "separate": 2.64}, "median_ms": {"tag": 1.793, "tag_all": 1.825, "separate": 2.305}, "range_ms": {"tag": [1.729, 1.952], "tag_all": [1.757, 2.043], "separate": [2.215, 2.598]}}
+== experiments/baselines/chain_cost.py --model Qwen/Qwen2.5-14B 15:31
+{"commit": "6aba6ac5427c6e7f1086d7120096a2a806338d36", "model": "Qwen/Qwen2.5-14B", "hardware": "AMD Instinct MI300X VF", "tokens": 2048, "reps": 20, "clean_max_score": {"tag": 3.65, "tag_all": 4.06, "separate": 2.93}, "median_ms": {"tag": 3.402, "tag_all": 3.426, "separate": 4.049}, "range_ms": {"tag": [3.351, 3.443], "tag_all": [3.371, 3.474], "separate": [4.009, 4.254]}}
+LASTING_ALL_DONE

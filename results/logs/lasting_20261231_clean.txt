@@ -1,0 +1,24 @@
+== experiments/chain/clean.py --model Qwen/Qwen2.5-7B --tokens 1024 4000 8000 --formats MXINT8 --all-tokens 14:27
+1024 141s {'BF16 K': 3.969, 'BF16 K all tokens': 1.066, 'MXINT8 K': 5.284, 'MXINT8 K all tokens': 1.299, 'BF16 V': 3.46, 'BF16 V all tokens': 0.841, 'MXINT8 V': 5.199, 'MXINT8 V all tokens': 1.362}
+4000 168s {'BF16 K': 4.406, 'BF16 K all tokens': 1.072, 'MXINT8 K': 5.284, 'MXINT8 K all tokens': 1.299, 'BF16 V': 3.46, 'BF16 V all tokens': 0.841, 'MXINT8 V': 5.391, 'MXINT8 V all tokens': 1.362}
+8000 189s {'BF16 K': 4.924, 'BF16 K all tokens': 1.075, 'MXINT8 K': 5.307, 'MXINT8 K all tokens': 1.299, 'BF16 V': 3.46, 'BF16 V all tokens': 0.841, 'MXINT8 V': 5.391, 'MXINT8 V all tokens': 1.362}
+CLEAN_DONE
+== experiments/chain/clean.py --model Qwen/Qwen3-8B --tokens 1024 4000 8000 --formats MXINT8 --all-tokens 14:30
+1024 172s {'BF16 K before norm': 3.074, 'BF16 K': 4.107, 'BF16 K all tokens': 1.071, 'MXINT8 K': 5.855, 'MXINT8 K all tokens': 1.256, 'BF16 V': 3.296, 'BF16 V all tokens': 1.02, 'MXINT8 V': 5.471, 'MXINT8 V all tokens': 1.508}
+4000 208s {'BF16 K before norm': 3.18, 'BF16 K': 4.732, 'BF16 K all tokens': 1.074, 'MXINT8 K': 5.939, 'MXINT8 K all tokens': 1.256, 'BF16 V': 3.296, 'BF16 V all tokens': 1.02, 'MXINT8 V': 5.471, 'MXINT8 V all tokens': 1.508}
+8000 237s {'BF16 K before norm': 3.18, 'BF16 K': 4.754, 'BF16 K all tokens': 1.096, 'MXINT8 K': 5.939, 'MXINT8 K all tokens': 1.256, 'BF16 V': 3.296, 'BF16 V all tokens': 1.02, 'MXINT8 V': 5.625, 'MXINT8 V all tokens': 1.508}
+CLEAN_DONE
+== experiments/chain/clean.py --model mistralai/Mistral-7B-v0.1 --tokens 1024 4000 --formats MXINT8 --all-tokens 14:34
+1024 72s {'BF16 K': 5.036, 'BF16 K all tokens': 1.184, 'MXINT8 K': 5.585, 'MXINT8 K all tokens': 1.332, 'BF16 V': 3.338, 'BF16 V all tokens': 0.937, 'MXINT8 V': 5.702, 'MXINT8 V all tokens': 1.353}
+4000 101s {'BF16 K': 5.036, 'BF16 K all tokens': 1.193, 'MXINT8 K': 5.585, 'MXINT8 K all tokens': 1.332, 'BF16 V': 3.338, 'BF16 V all tokens': 0.937, 'MXINT8 V': 5.702, 'MXINT8 V all tokens': 1.353}
+CLEAN_DONE
+== experiments/chain/clean.py --model tiiuae/Falcon3-7B-Base --tokens 1024 4000 8000 --formats MXINT8 --all-tokens 14:36
+1024 65s {'BF16 K': 4.391, 'BF16 K all tokens': 1.111, 'MXINT8 K': 5.483, 'MXINT8 K all tokens': 1.275, 'BF16 V': 3.137, 'BF16 V all tokens': 0.894, 'MXINT8 V': 5.389, 'MXINT8 V all tokens': 1.578}
+4000 90s {'BF16 K': 4.6, 'BF16 K all tokens': 1.135, 'MXINT8 K': 5.483, 'MXINT8 K all tokens': 1.275, 'BF16 V': 3.319, 'BF16 V all tokens': 0.894, 'MXINT8 V': 5.389, 'MXINT8 V all tokens': 1.578}
+8000 113s {'BF16 K': 4.6, 'BF16 K all tokens': 1.152, 'MXINT8 K': 5.483, 'MXINT8 K all tokens': 1.275, 'BF16 V': 3.385, 'BF16 V all tokens': 0.894, 'MXINT8 V': 5.499, 'MXINT8 V all tokens': 1.578}
+CLEAN_DONE
+== experiments/chain/clean.py --model Qwen/Qwen2.5-14B --tokens 1024 4000 8000 --formats MXINT8 --all-tokens 14:38
+1024 107s {'BF16 K': 4.484, 'BF16 K all tokens': 1.124, 'MXINT8 K': 5.662, 'MXINT8 K all tokens': 1.354, 'BF16 V': 3.203, 'BF16 V all tokens': 0.876, 'MXINT8 V': 5.369, 'MXINT8 V all tokens': 1.364}
+4000 156s {'BF16 K': 4.965, 'BF16 K all tokens': 1.186, 'MXINT8 K': 5.662, 'MXINT8 K all tokens': 1.354, 'BF16 V': 3.4, 'BF16 V all tokens': 0.876, 'MXINT8 V': 5.634, 'MXINT8 V all tokens': 1.364}
+8000 190s {'BF16 K': 4.965, 'BF16 K all tokens': 1.253, 'MXINT8 K': 6.208, 'MXINT8 K all tokens': 1.354, 'BF16 V': 3.4, 'BF16 V all tokens': 0.876, 'MXINT8 V': 5.634, 'MXINT8 V all tokens': 1.364}
+CLEAN_DONE

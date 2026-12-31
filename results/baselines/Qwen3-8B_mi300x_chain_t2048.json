@@ -1,0 +1,31 @@
+{
+ "commit": "6aba6ac5427c6e7f1086d7120096a2a806338d36",
+ "model": "Qwen/Qwen3-8B",
+ "hardware": "AMD Instinct MI300X VF",
+ "tokens": 2048,
+ "reps": 20,
+ "clean_max_score": {
+  "tag": 3.62,
+  "tag_all": 3.91,
+  "separate": 2.97
+ },
+ "median_ms": {
+  "tag": 2.906,
+  "tag_all": 2.985,
+  "separate": 4.872
+ },
+ "range_ms": {
+  "tag": [
+   2.871,
+   3.083
+  ],
+  "tag_all": [
+   2.923,
+   3.332
+  ],
+  "separate": [
+   4.763,
+   5.335
+  ]
+ }
+}
