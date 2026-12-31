@@ -1,0 +1,251 @@
+== Qwen/Qwen2.5-7B 15:50:35
+prompt 0, 38s
+prompt 1, 74s
+prompt 2, 105s
+prompt 3, 145s
+prompt 4, 177s
+prompt 5, 214s
+prompt 6, 246s
+prompt 7, 284s
+prompt 8, 317s
+prompt 9, 337s
+prompt 10, 353s
+prompt 11, 370s
+prompt 12, 387s
+prompt 13, 403s
+prompt 14, 418s
+prompt 15, 434s
+prompt 16, 451s
+prompt 17, 467s
+prompt 18, 483s
+prompt 19, 500s
+prompt 20, 515s
+prompt 21, 530s
+prompt 22, 545s
+prompt 23, 561s
+prompt 24, 576s
+prompt 25, 591s
+prompt 26, 607s
+prompt 27, 624s
+prompt 28, 641s
+prompt 29, 658s
+prompt 30, 675s
+prompt 31, 691s
+prompt 32, 706s
+prompt 33, 721s
+prompt 34, 737s
+prompt 35, 754s
+prompt 36, 771s
+prompt 37, 788s
+prompt 38, 805s
+prompt 39, 822s
+defect          all damaging | caught, of the damaging: product, rotate twice, no-tag chain, sender tag, receiver tag, KVWitness, KVWitness and all tokens together
+none           1200     1200 | 0 0 0 0 0 0 0 | highest scores 3.012 3.667 5.362 1.024 1.371
+table_bit       240      102 | 20 0 20 20 88 88 96 | highest scores
+table_row       240       19 | 0 0 0 0 19 19 19 | highest scores
+table_shift     240      214 | 0 0 0 0 214 214 214 | highest scores
+rope_lane       240      133 | 31 0 31 128 120 128 130 | highest scores
+project_lane    240      140 | 138 0 138 138 131 138 138 | highest scores
+receiver on the CPU: damaging 608 caught 593 | on the GPU 593 | both agree 608 | digests equal False | highest clean 5.362 1.371
+REPEAT_DONE
+== Qwen/Qwen3-8B 16:04:34
+prompt 0, 42s
+prompt 1, 76s
+prompt 2, 109s
+prompt 3, 142s
+prompt 4, 174s
+prompt 5, 207s
+prompt 6, 238s
+prompt 7, 270s
+prompt 8, 301s
+prompt 9, 332s
+prompt 10, 363s
+prompt 11, 394s
+prompt 12, 425s
+prompt 13, 456s
+prompt 14, 487s
+prompt 15, 518s
+prompt 16, 549s
+prompt 17, 581s
+prompt 18, 612s
+prompt 19, 642s
+prompt 20, 674s
+prompt 21, 705s
+prompt 22, 736s
+prompt 23, 767s
+prompt 24, 798s
+prompt 25, 829s
+prompt 26, 859s
+prompt 27, 891s
+prompt 28, 922s
+prompt 29, 953s
+prompt 30, 984s
+prompt 31, 1014s
+prompt 32, 1045s
+prompt 33, 1076s
+prompt 34, 1107s
+prompt 35, 1138s
+prompt 36, 1169s
+prompt 37, 1200s
+prompt 38, 1231s
+prompt 39, 1262s
+defect          all damaging | caught, of the damaging: product, rotate twice, no-tag chain, sender tag, receiver tag, KVWitness, KVWitness and all tokens together
+none           1200     1200 | 0 0 0 0 0 0 0 | highest scores 3.016 3.904 5.676 0.999 1.42
+table_bit       240      117 | 20 0 20 23 107 107 115 | highest scores
+table_row       240       29 | 0 0 0 0 29 29 29 | highest scores
+table_shift     240      216 | 0 0 0 0 216 216 216 | highest scores
+rope_lane       240      128 | 31 0 31 125 125 125 126 | highest scores
+project_lane    240      117 | 117 0 117 109 107 109 109 | highest scores
+receiver on the CPU: damaging 607 caught 593 | on the GPU 593 | both agree 607 | digests equal False | highest clean 5.676 1.42
+REPEAT_DONE
+== mistralai/Mistral-7B-v0.1 16:25:54
+prompt 0, 35s
+prompt 1, 64s
+prompt 2, 91s
+prompt 3, 119s
+prompt 4, 146s
+prompt 5, 174s
+prompt 6, 202s
+prompt 7, 229s
+prompt 8, 258s
+prompt 9, 286s
+prompt 10, 314s
+prompt 11, 341s
+prompt 12, 369s
+prompt 13, 397s
+prompt 14, 424s
+prompt 15, 452s
+prompt 16, 480s
+prompt 17, 507s
+prompt 18, 535s
+prompt 19, 563s
+prompt 20, 591s
+prompt 21, 618s
+prompt 22, 645s
+prompt 23, 673s
+prompt 24, 701s
+prompt 25, 728s
+prompt 26, 756s
+prompt 27, 783s
+prompt 28, 811s
+prompt 29, 838s
+prompt 30, 866s
+prompt 31, 893s
+prompt 32, 922s
+prompt 33, 950s
+prompt 34, 978s
+prompt 35, 1006s
+prompt 36, 1033s
+prompt 37, 1061s
+prompt 38, 1089s
+prompt 39, 1116s
+defect          all damaging | caught, of the damaging: product, rotate twice, no-tag chain, sender tag, receiver tag, KVWitness, KVWitness and all tokens together
+none           1200     1200 | 0 0 0 0 0 0 0 | highest scores 3.241 4.576 5.256 1.071 1.301
+table_bit       240       73 | 20 0 20 20 73 73 73 | highest scores
+table_row       240        6 | 0 0 0 0 6 6 6 | highest scores
+table_shift     240      202 | 0 0 0 0 202 202 202 | highest scores
+rope_lane       240      112 | 30 0 31 112 111 112 112 | highest scores
+project_lane    240      113 | 113 0 113 113 113 113 113 | highest scores
+receiver on the CPU: damaging 506 caught 506 | on the GPU 506 | both agree 506 | digests equal False | highest clean 5.256 1.301
+REPEAT_DONE
+== tiiuae/Falcon3-7B-Base 16:44:46
+prompt 0, 33s
+prompt 1, 59s
+prompt 2, 83s
+prompt 3, 107s
+prompt 4, 133s
+prompt 5, 159s
+prompt 6, 184s
+prompt 7, 209s
+prompt 8, 233s
+prompt 9, 258s
+prompt 10, 282s
+prompt 11, 307s
+prompt 12, 331s
+prompt 13, 356s
+prompt 14, 381s
+prompt 15, 405s
+prompt 16, 430s
+prompt 17, 454s
+prompt 18, 479s
+prompt 19, 503s
+prompt 20, 527s
+prompt 21, 552s
+prompt 22, 576s
+prompt 23, 600s
+prompt 24, 625s
+prompt 25, 649s
+prompt 26, 673s
+prompt 27, 698s
+prompt 28, 722s
+prompt 29, 746s
+prompt 30, 771s
+prompt 31, 795s
+prompt 32, 819s
+prompt 33, 844s
+prompt 34, 868s
+prompt 35, 891s
+prompt 36, 915s
+prompt 37, 939s
+prompt 38, 963s
+prompt 39, 987s
+defect          all damaging | caught, of the damaging: product, rotate twice, no-tag chain, sender tag, receiver tag, KVWitness, KVWitness and all tokens together
+none           1200     1200 | 0 0 0 0 0 0 0 | highest scores 3.207 3.965 5.21 1.015 1.475
+table_bit       240       55 | 20 0 20 20 49 49 53 | highest scores
+table_row       240       10 | 0 0 0 0 10 10 10 | highest scores
+table_shift     240      218 | 0 0 0 0 218 218 218 | highest scores
+rope_lane       240      119 | 31 0 31 119 118 119 119 | highest scores
+project_lane    240      119 | 119 0 119 119 119 119 119 | highest scores
+receiver on the CPU: damaging 521 caught 519 | on the GPU 519 | both agree 521 | digests equal False | highest clean 5.21 1.475
+REPEAT_DONE
+== Qwen/Qwen2.5-14B 17:01:28
+prompt 0, 50s
+prompt 1, 92s
+prompt 2, 134s
+prompt 3, 176s
+prompt 4, 217s
+prompt 5, 259s
+prompt 6, 301s
+prompt 7, 342s
+prompt 8, 384s
+prompt 9, 425s
+prompt 10, 467s
+prompt 11, 510s
+prompt 12, 554s
+prompt 13, 596s
+prompt 14, 637s
+prompt 15, 678s
+prompt 16, 720s
+prompt 17, 763s
+prompt 18, 805s
+prompt 19, 847s
+prompt 20, 889s
+prompt 21, 931s
+prompt 22, 972s
+prompt 23, 1014s
+prompt 24, 1057s
+prompt 25, 1100s
+prompt 26, 1141s
+prompt 27, 1183s
+prompt 28, 1224s
+prompt 29, 1266s
+prompt 30, 1307s
+prompt 31, 1349s
+prompt 32, 1391s
+prompt 33, 1432s
+prompt 34, 1473s
+prompt 35, 1515s
+prompt 36, 1556s
+prompt 37, 1597s
+prompt 38, 1639s
+prompt 39, 1680s
+defect          all damaging | caught, of the damaging: product, rotate twice, no-tag chain, sender tag, receiver tag, KVWitness, KVWitness and all tokens together
+none           1200     1200 | 0 0 0 0 0 0 0 | highest scores 2.986 3.852 5.3 1.031 1.339
+table_bit       240       91 | 20 0 20 20 84 84 90 | highest scores
+table_row       240       14 | 0 0 0 0 14 14 14 | highest scores
+table_shift     240      203 | 0 0 0 0 203 203 203 | highest scores
+rope_lane       240      122 | 31 0 31 122 117 122 122 | highest scores
+project_lane    240      123 | 123 0 123 123 123 123 123 | highest scores
+receiver on the CPU: damaging 553 caught 552 | on the GPU 552 | both agree 553 | digests equal False | highest clean 5.3 1.339
+REPEAT_DONE
+FAR_ALL_DONE

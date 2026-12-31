@@ -173,6 +173,7 @@ if far:
    
     y = [r for r in far if r["kind"] != "none"]; z = [r for r in y if r["damaging"]]
     out |= dict(FarTrials=num(len(y)), FarN=num(len(z)), FarEnd=pct(sum(late(r, "far", "far_all") for r in z), len(z)), FarNear=pct(sum(late(r, "receive", "receive_all") for r in z), len(z)), FarDiffer=num(sum(late(r, "far", "far_all") != late(r, "receive", "receive_all") for r in y)))
+if far and not PARTIAL: assert out["FarDiffer"] == "0" and len(far) == 12000
 contact = ROOT / "paper" / "contact.txt"                                     # local file, not in the repository
 out["Contact"] = contact.read_text(encoding="utf-8").strip() if contact.exists() else ""
 if not PARTIAL: assert out["ChainFull"] == out["NewLastFull"]                 # the abstract gives one number for both
