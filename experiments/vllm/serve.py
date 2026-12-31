@@ -2,7 +2,7 @@
 
 prefill: sends the cache of every prompt and reports the time per request, one request at a time and then all at once.
 decode:  loads the caches and reports the time to the first token, and the text that follows.
-Usage: python serve.py prefill|decode --mode none|checksum|kvwitness|layers|cycle --store DIR --out FILE [--fault project|encode|decode] ...
+Usage: python serve.py prefill|decode --mode none|checksum|kvwitness|layers|cycle --store DIR --out FILE [--fault project|encode|decode|ulp] ...
 """
 import argparse, json, os, statistics, sys, time
 from pathlib import Path

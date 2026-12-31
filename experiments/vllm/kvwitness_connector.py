@@ -59,7 +59,9 @@ def _wrap_linear(cls):
         out = result[0] if isinstance(result, tuple) else result; plan = STATE["plan"]
         if plan and isinstance(self, vllm_linear.QKVParallelLinear) and f"layers.{plan['layer']}." in self.prefix and out.shape[0] >= plan["token"] + 96:   # a prompt, not a generated token
             n = 2 * self.num_kv_heads * self.v_head_size; col = out.shape[-1] - n + (plan["kv"] * self.num_kv_heads + plan["head"]) * self.v_head_size
-            s = slice(plan["token"], plan["token"] + 32), slice(col, col + self.v_head_size); out[s] = corrupt_values(out[s], out[plan["token"] + 64:][:32, s[1]], plan)
+            s = slice(plan["token"], plan["token"] + 32), slice(col, col + self.v_head_size)
+            if plan["values"] == "ulp": out[plan["token"] + plan["row"] % 32, col + plan["col"] % self.v_head_size].view(torch.int16).bitwise_xor_(1)   # a control: one rounding step in one value
+            else: out[s] = corrupt_values(out[s], out[plan["token"] + 64:][:32, s[1]], plan)
         if not STATE["on"]: return result
         if isinstance(self, vllm_linear.QKVParallelLinear):
             H, D = self.num_kv_heads, self.v_head_size; q = out.shape[-1] - 2 * H * D
@@ -125,12 +127,13 @@ class KVWitnessConnector(ExampleConnector):
         """Settle the mode and the fault of the next request, before its forward pass."""
         self.now = random.Random(self.sent // 4).sample(MODES, 4)[self.sent % 4] if self.mode == "cycle" else self.mode; self.sent += 1
         STATE.update(on=self.now in ("kvwitness", "layers"), layers=self.now == "layers", worst=None)
-        if self.fault == "project" and hasattr(self, "kv"): STATE["plan"] = self.draw()
+        if self.fault in ("project", "ulp") and hasattr(self, "kv"): STATE["plan"] = self.draw()
 
     def draw(self):
         """The next fault, the same in every mode: one event in 32 tokens of one head."""
         rng = random.Random(f"vllm-{self.count}"); self.count += 1; H, D = self.layout()
         f = draw(rng, D, rng.randrange(len(VALUES))); f["convert"] = rng.choice(CONVERT)
+        if self.fault == "ulp": f["values"] = "ulp"
         return f | dict(layer=rng.randrange(len(self.kv)), kv=rng.randrange(2), head=rng.randrange(H), token=rng.randrange(800))
 
     # worker side ------------------------------------------------------------------------------------------------------
@@ -142,7 +145,7 @@ class KVWitnessConnector(ExampleConnector):
         self.pool = open_pool(pool, self.room * get("slots", 0) if self.producer else None)
         if self.producer: n = self.kv[0].shape[0] * self._block_size; STATE["buffer"] = torch.zeros(len(self.kv), n, 2 * H, 2, device=self.kv[0].device)
 
-        if self.producer and self.fault == "project": STATE["plan"] = self.draw()
+        if self.producer and self.fault in ("project", "ulp"): STATE["plan"] = self.draw()
 
     def note(self, **x):
         if self.log:
