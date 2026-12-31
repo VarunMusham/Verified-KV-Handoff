@@ -62,7 +62,7 @@ sender = lambda r: r["tag"] > 8 or r["before"] > 8
 bare = lambda r: r["compare"] or r["site"] == "decode"                                              # what KVWitness has left without its tag: the comparison and the digest
 full = lambda r: r["abft"] or r["site"] == "store" or bare(r) or (r["site"] == "rope" and sender(r))     # every step checked separately: checksums for the product and through the rotation (measured as the tag of the sender), then digest, comparison, digest. The digests find every fault by construction
 for k, y in dict({k: [r for r in hurt if r["site"] == site] for k, site in SITES.items()}, Chain=x).items(): out[k + "Full"], out[k + "End"] = pct(sum(map(full, y)), len(y)), pct(sum(r["tag_end"] for r in y), len(y))
-for k in MODELS: y = [r for r in x if r["model"] == k]; out[k + "ChainEnd"] = pct(sum(r["tag_end"] for r in y), len(y))
+for k in MODELS: y = [r for r in x if r["model"] == k]; out[k + "ChainEnd"], out[k + "ChainFull"] = pct(sum(r["tag_end"] for r in y), len(y)), pct(sum(map(full, y)), len(y))
 apart = lambda r: r["abft"] or r["site"] in ("rope", "store") or bare(r)                            # each step on its own: product checksum, rotation done twice, digest from the rotation on. The last two find every fault that strikes once, by construction
 out["NoTag"], out["ApartN"], out["Apart"] = pct(sum(map(bare, x)), len(x)), num(sum(map(apart, x))), pct(sum(map(apart, x)), len(x)); out["KvwN"] = num(sum(r["kvwitness"] for r in x))
 out["OnlyReceiver"] = num(sum(r["kvwitness"] and not (bare(r) or sender(r)) for r in x))
@@ -71,6 +71,8 @@ known = lambda r: r["cheap"] or r["compare"] or r["site"] in ("store", "decode")
 if all("cheap" in r for r in x):
     for k, y in dict({k: [r for r in hurt if r["site"] == site] for k, site in SITES.items()}, Chain=x).items(): out[k + "Known"] = pct(sum(map(known, y)), len(y))
     for k in MODELS: y = [r for r in x if r["model"] == k]; out[k + "ChainKnown"] = pct(sum(map(known, y)), len(y))
+huge = [r for r in x if r["kl"] > 1]; out |= dict(HugeN=num(len(huge)), HugeEndMiss=num(sum(not r["tag_end"] for r in huge)), HugeFullMiss=num(sum(not full(r) for r in huge)))      # severe damage
+if all("cheap" in r for r in x): out["HugeKnownMiss"] = num(sum(not known(r) for r in huge))
 old = [r for r in load(R / "chain" / "Qwen2.5-7B_mi300x_MXFP8_p1024.json")[1] if r["site"] in CHAIN and r["damaging"]]; out["CoarseN"], out["CoarseEnd"] = num(len(old)), pct(sum(r["receive"] > 12 for r in old), len(old))     # an older run with a coarser format, MXFP8, on one model
 early = [r for r in x if r["site"] in ("project", "rope", "store")]; out["EarlyN"], out["EarlyAbft"], out["EarlyCheap"], out["EarlyKvw"] = num(len(early)), *(pct(sum(r[k] for r in early), len(early)) for k in ("abft", "cheap", "kvwitness"))     # without the two conversions
 wrong = [r for r in x if r["kind"] in ("stale", "swapped")]; out["WrongCheap"], out["WrongEnd"] = num(sum(r["cheap"] for r in wrong)), num(sum(r["tag_end"] for r in wrong)); out["EarlyTag"] = pct(sum(r["tag"] > 8 for r in early), len(early))     # the tag on the BF16 entry, for a handoff without MX
@@ -213,6 +215,13 @@ for k, m in MODELS.items():
     if len(files(f"{b}_plain.json", f"{b}_prefill.json", f"{b}_decode.json")) < 3: continue
     s, r = speed.paired(f"{b}_prefill.json", fourth="receiver"), speed.paired(f"{b}_decode.json", fourth="receiver"); q = json.load(open(f"{b}_plain.json"))["median_ms"]; bare_s.append(s["receiver"][0]); bare_r.append(r["receiver"][0]); bare_p.append(100 * s["receiver"][0] / q); bare_all.append(100 * s["kvwitness"][0] / q); out[k + "Bare"], out[k + "All"] = f"{bare_p[-1]:.1f}", f"{bare_all[-1]:.1f}"
 if bare_s: (out["BareSendLow"], out["BareSendHigh"]), (out["BareRecvLow"], out["BareRecvHigh"]), (out["BareLow"], out["BareHigh"]), (out["AllLow"], out["AllHigh"]) = span(bare_s), span(bare_r), span(bare_p), span(bare_all)      # both kinds of sender, timed in the same run
+# Severe damage, above a KL divergence of 1: what the tag of the receiver and the other sets of checks miss
+stay = [r for r in lasting_rows("_seed1") if r["damaging"] and r["kl"] > 1]
+out |= dict(NewHugeN=num(len(stay)), NewHugeEndMiss=num(sum(not r["end"] for r in stay)), NewHugeFullMiss=num(sum(not r["full"] for r in stay)))
+assert PARTIAL or out["HugeFullMiss"] == out["NewHugeFullMiss"] == "0"           # as the paper says
+other = [r for r in hurt if r["site"] == SITES["Other"]]; out["OtherEndN"] = num(sum(r["tag_end"] for r in other)); assert PARTIAL or all(r["receive"] >= 1e9 for r in other if r["tag_end"])      # seen only as an overflow or NaN
+one = [speed.steps(str(p))["checksum"]["digest"] for p in files(*(R / "vllm" / f"{m}_t2048_prefill_steps.json" for m in MODELS.values()))]
+if one: out["DigestLow"], out["DigestHigh"] = span(one)                          # one digest at the sender, the transfer checksum alone
 contact = ROOT / "paper" / "contact.txt"                                     # local file, not in the repository
 out["Contact"] = contact.read_text(encoding="utf-8").strip() if contact.exists() else ""
 if not PARTIAL: assert out["ChainFull"] == out["NewLastFull"]                 # the abstract gives one number for both

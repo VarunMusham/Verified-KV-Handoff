@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import torch
 
 from .formats import FORMATS, conversion_ok, mx_decode, mx_encode
-from .tag import noise_code, score
+from .tag import LASTING, lasting, noise_code, score
 
 VERSION = 2
 
@@ -88,6 +88,8 @@ def _seal_digest(version, fmt, shape, identity, *tensors):
 
 def _require(stage, scores, limit):
     bad = int((scores > limit).sum())
+    if not bad and scores.shape[-1] >= 64:                                  # small errors in every token of a head, see tag.lasting
+        bad = int((lasting(scores) > LASTING).sum())
     if bad:
         raise IntegrityError(stage, bad)
 

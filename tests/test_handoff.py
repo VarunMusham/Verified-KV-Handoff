@@ -186,3 +186,19 @@ def test_a_small_error_in_every_token_shows_when_all_tokens_are_judged_together(
     torch.manual_seed(0); D, T = 128, 1024; u = tag_vectors(D, "cpu"); y = torch.randn(T, D); y[:, 5] *= 0.05; y[:, 5] += 50; tags = y @ u.T
     clean = score(y.to(torch.bfloat16), tags, u); y[:, 5] *= 1.02; wrong = score(y.to(torch.bfloat16), tags, u)
     assert wrong.max() < 12 and lasting(clean) < 1.5 and lasting(wrong) > LASTING
+
+
+def test_small_error_in_every_token_is_stopped_on_both_sides(kv, monkeypatch):
+    d = kv["V"]
+    sigma = torch.exp2((noise_code(d["entry"], d["check"]).float() - 128) / 4)
+    tags = d["tags"] + 3 * sigma[..., None]                                 # about 3 in every token, below the limit of 6
+    assert score(d["entry"], tags, d["check"]).max() < LIMITS["BF16"]
+    with pytest.raises(IntegrityError) as e:
+        seal(d["entry"], tags, d["check"], LIMITS, "BF16")
+    assert e.value.stage == "compute"
+    with monkeypatch.context() as m:                                        # a sender without this test
+        m.setattr(handoff, "LASTING", float("inf"))
+        payload, rec = seal(d["entry"], tags, d["check"], LIMITS, "BF16")
+    with pytest.raises(IntegrityError) as e:
+        unseal(payload, rec, d["check"], LIMITS)
+    assert e.value.stage == "receive"
