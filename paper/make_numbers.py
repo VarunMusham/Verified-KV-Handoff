@@ -43,6 +43,15 @@ for k, s in SITES.items():
     for c, key in dict(Abft="abft", Simple="simple", Kvw="kvwitness", Layers="layers", End="tag_end").items(): out[k + c] = pct(sum(r[key] for r in x), len(x))
 x = [r for r in hurt if r["site"] in CHAIN[:4]]; out["SimpleEntry"] = pct(sum(r["simple"] for r in x), len(x))      # these checks look at the entry in the sender
 w = [r for r in x if r["kind"] in ("stale", "swapped")]; out["SimpleWrongN"], out["SimpleWrongCaught"], out["WrongKvw"] = num(len(w)), num(sum(r["simple"] for r in w)), num(sum(r["kvwitness"] for r in w))
+# The same checks at the receiver, on the conversion faults (experiments/chain/receiver_simple.py), again with the tightest limits without a false alarm
+for k, m in MODELS.items():
+    for p in files(R / "chain_receiver" / f"{m}_mi300x_{FORMAT}_p1024.json"):
+        d = json.load(open(p)); top = [max(c[i] for c in d["clean"]) for i in range(3)]; own = [r for r in every if r["model"] == k]
+        for i, v in d["rows"]: assert own[i]["site"] in CHAIN[4:]; own[i]["simple_late"] = any(x > y for x, y in zip(v, top))
+if all("simple_late" in r for r in every if r["site"] in CHAIN[4:]):
+    x = [r for r in every if r["damaging"] and r["site"] in CHAIN[4:]]
+    out["SimpleLate"] = pct(sum(r["simple_late"] for r in x), len(x)); out["LateN"] = num(len(x))
+    y = [r for r in every if r["damaging"] and r["site"] in CHAIN]; caught = sum(r.get("simple_late", False) or r["simple"] or r["abft"] for r in y); out["CheapAll"], out["CheapMiss"] = pct(caught, len(y)), num(len(y) - caught)
 x = [r for r in hurt if r["site"] in CHAIN]; first = [r for r in every if r["first_rule"] and r["site"] in CHAIN]
 out["TrialN"], out["ChainN"], out["ChainMiss"] = num(len(every)), num(len(x)), num(sum(not r["kvwitness"] for r in x))
 for c, key in dict(Abft="abft", Simple="simple", Kvw="kvwitness", End="tag_end").items(): out["Chain" + c] = pct(sum(r[key] for r in x), len(x))
