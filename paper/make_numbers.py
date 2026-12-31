@@ -77,6 +77,12 @@ old = [r for r in load(R / "chain" / "Qwen2.5-7B_mi300x_MXFP8_p1024.json")[1] if
 early = [r for r in x if r["site"] in ("project", "rope", "store")]; out["EarlyN"], out["EarlyAbft"], out["EarlyCheap"], out["EarlyKvw"] = num(len(early)), *(pct(sum(r[k] for r in early), len(early)) for k in ("abft", "cheap", "kvwitness"))     # without the two conversions
 zero = [r for r in x if r["kind"] in ("zero_lane", "zero_block", "codes_zeroed")]; out["ZeroN"], out["ZeroEnd"], out["ZeroShare"] = num(len(zero)), num(sum(r["tag_end"] for r in zero)), pct(sum(r["tag_end"] for r in zero), len(zero))     # the weakest kind for the tag
 for k, site in (("ProjectHurt", "project"), ("OtherHurt", "upstream")): y = [r for r in every if r["site"] == site]; out[k] = f"{100 * sum(r['damaging'] for r in y) / len(y):.1f}"     # how often a fault there is damaging, with the same six kinds
+# If faults follow the arithmetic: the share of damaging linear-layer faults that strikes the K and V products. Sizes from each model's config.json: hidden, MLP, heads, K/V heads, head width
+SIZES = dict(Qwen25_7B=(3584, 18944, 28, 4, 128), Qwen25_14B=(5120, 13824, 40, 8, 128), Qwen3_8B=(4096, 12288, 32, 8, 128), Mistral_7B=(4096, 14336, 32, 8, 128), Falcon3_7B=(3072, 23040, 12, 4, 256))
+rate = lambda site, module=None: (lambda y: sum(r["damaging"] for r in y) / max(len(y), 1))([r for r in every if r["site"] == site and module in (None, r["module"])])
+rates = dict(kv=rate("project")) | {k: rate("upstream", k) for k in ("q", "o", "gate", "up", "down")}; held = []
+for d, f, h, k, w in SIZES.values(): work = dict(kv=2 * d * k * w, q=d * h * w, o=d * h * w, gate=d * f, up=d * f, down=d * f); held.append(100 * work["kv"] * rates["kv"] / sum(work[j] * rates[j] for j in work))
+out["HeldLow"], out["HeldHigh"] = f"{min(held):.0f}", f"{max(held):.0f}"
 y = x + [r for r in hurt if r["site"] == "project_tag"]; out["BothEnd"] = pct(sum(r["receive"] > 12 for r in y), len(y))      # with the faults that also hit the making of a tag
 wrong = [r for r in x if r["kind"] in ("stale", "swapped")]; out["WrongCheap"], out["WrongEnd"] = num(sum(r["cheap"] for r in wrong)), num(sum(r["tag_end"] for r in wrong)); out["EarlyTag"] = pct(sum(r["tag"] > 8 for r in early), len(early))     # the tag on the BF16 entry, for a handoff without MX
 out["FirstN"], out["FirstKvw"] = num(len(first)), pct(sum(r["kvwitness"] for r in first), len(first))
