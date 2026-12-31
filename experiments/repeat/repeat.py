@@ -1,0 +1,147 @@
+"""Defects that repeat: the sender computes the same wrong value every time, so running a step twice cannot show them.
+
+Production studies report faulty units that return on the same device, while chain.py injects faults that strike once. Here every row of
+a batch is a prefill on a sender with one lasting defect:
+    table_bit    one bit is wrong in one column of the cos or sin table of position encoding, at every position
+    table_row    one position of the table holds the row of another position
+    table_shift  from some position on, the table is off by a few positions
+    rope_lane    one bit is stuck in one of 32 lanes that write rotated queries and keys
+    project_lane one bit is stuck in one of 32 lanes that write K or V projections
+Table defects reach all layers, since the table is made once. Lane defects reach one layer or all of them, by draw.
+
+Every row records what each check sees. "twice" repeats the rotation with the same defect and compares. The sender's tag check uses the
+sender's own table, and the receiver's check a table of its own. Limits, damage rule and payload format are those of chain.py.
+
+Usage: python repeat.py --model M [--prompts 40] [--each 6]   (uses data/corpus.txt if data/prompts.json does not exist)
+"""
+import argparse, json, random, sys, time
+from pathlib import Path
+
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer, DynamicCache
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+from kvwitness import FORMATS, TagMaker, conversion_ok, mx_decode, mx_encode, noise_code, normalise, rope_check_vectors, score, tag_vectors  # noqa: E402
+
+DEV = "cuda" if torch.cuda.is_available() else "cpu"; KINDS = ("table_bit", "table_row", "table_shift", "rope_lane", "project_lane")
+ap = argparse.ArgumentParser()
+ap.add_argument("--model", default="Qwen/Qwen2.5-0.5B"); ap.add_argument("--prompt", type=int, default=1024); ap.add_argument("--cont", type=int, default=24)
+ap.add_argument("--prompts", type=int, default=40); ap.add_argument("--each", type=int, default=6); ap.add_argument("--seed", type=int, default=0)
+ap.add_argument("--layers", type=int, help="keep only the first layers, to test this script; nothing is saved")
+a = ap.parse_args(); P, F, RERUNS, R = a.prompt, FORMATS["MXINT8"], (1, 2, 3, 5, 8), len(KINDS) * a.each
+
+
+def prompts():
+    tok = AutoTokenizer.from_pretrained(a.model); need = P + a.cont; path = ROOT / "data" / "prompts.json"
+    if not path.exists():
+        ids = tok((ROOT / "data" / "corpus.txt").read_text(encoding="utf-8", errors="ignore"), return_tensors="pt").input_ids[0]; return [("corpus", x.to(DEV)) for x in ids[: len(ids) // need * need].view(-1, need)[: a.prompts]]
+    sets, out = json.loads(path.read_text(encoding="utf-8")), []
+    for i in range(max(map(len, sets.values()))):
+        for name, texts in sets.items():
+            if i < len(texts):
+                ids = tok(texts[i], return_tensors="pt").input_ids[0]
+                if len(ids) >= need: out.append((name, ids[:need].to(DEV)))
+    return out[: a.prompts]
+
+
+def stuck(x, d):
+    """x [..., D] in BF16 with one bit stuck at 1 in one of 32 lanes."""
+    x = x.clone(); x.view(torch.int16)[..., d["lane"]::32] |= 1 << d["bit"]; return x
+
+
+layerwise = lambda fn, *x: torch.stack([fn(*z) for z in zip(*x)])
+convert = lambda x: mx_decode(*mx_encode(x, F), F)[0].to(torch.bfloat16)
+
+
+@torch.no_grad()
+def main():
+    cut = dict(num_hidden_layers=a.layers) if a.layers else {}; load = lambda t: AutoModelForCausalLM.from_pretrained(a.model, dtype=t, **cut).to(DEV).eval()
+    model, exact = load(torch.bfloat16), load(torch.float32); c = model.config; L, H = c.num_hidden_layers, c.num_key_value_heads
+    D = getattr(c, "head_dim", None) or c.hidden_size // c.num_attention_heads; where = torch.arange(P, device=DEV)[None]
+    good = [x[0] for x in model.model.rotary_emb(torch.zeros(1, 1, device=DEV), where)]; check = rope_check_vectors(*good), tag_vectors(D, DEV)
+    table = [x[0] for x in model.model.rotary_emb(torch.zeros(1, 1, device=DEV, dtype=torch.bfloat16), where)]     # as the model uses it
+    normed = hasattr(model.model.layers[0].self_attn, "k_norm"); rounds = 4 if normed else 2, 2
+    now = dict(watch=False, layer=0, plan=[])
+    lib = sys.modules[type(model).__module__]; rope = lib.apply_rotary_pos_emb
+
+    def rotate(q, k, cos, sin, *x, **y):
+        if not now["watch"]: return rope(q, k, cos, sin, *x, **y)
+        def once():
+            out = [z.clone() for z in rope(q, k, *now["table"], *x, **y)]
+            for r, d in enumerate(now["plan"]):
+                if d["kind"] == "rope_lane" and d["layer"] in (None, now["layer"]):
+                    for z in out: z[r] = stuck(z[r], d)
+            return out
+        one, two = once(), once(); now["twice"] |= (one[1].view(torch.int16) != two[1].view(torch.int16)).flatten(1).any(1); return tuple(one)
+    lib.apply_rotary_pos_emb = rotate
+
+    for l, layer in enumerate(model.model.layers):
+        at = layer.self_attn; norm = getattr(at, "k_norm", None)
+        for j, p in enumerate((at.k_proj, at.v_proj)):
+            gain = norm if j == 0 else None; makers = TagMaker(p.weight, p.bias, H), TagMaker(p.weight, p.bias, H, gain.weight) if gain is not None else None
+            def hook(_m, inp, out, l=l, j=j, makers=makers, gain=gain):
+                now["layer"] = l
+                if not now["watch"]: return None
+                out = out.clone()
+                for r, d in enumerate(now["plan"]):
+                    if d["kind"] == "project_lane" and d["kv"] == j and d["layer"] in (None, l): out[r] = stuck(out[r].unflatten(-1, (H, D)), d).flatten(-2)
+                raw = out.unflatten(-1, (H, D)).transpose(1, 2); tags = makers[0](inp[0]); now["product"] = torch.maximum(now["product"], score(raw, tags, check[1]).amax((1, 2)))
+                now["tags"][l, j] = tags if gain is None else normalise(makers[1](inp[0]), raw, gain.variance_epsilon); return out
+            p.register_forward_hook(hook)
+
+    def prefill(ids, n):
+        k = model(ids[None, :P].expand(n, -1), use_cache=True, logits_to_keep=1).past_key_values
+        return [torch.stack([getattr(y, m) for y in k.layers[:L]]) for m in ("keys", "values")]
+
+    def logp(kv, ids):
+        out = []
+        for i in range(0, kv[0].shape[1], 8):                                # in parts, to save memory; reference and defective rows are split alike
+            k = DynamicCache(); x = [y[:, i:i + 8] for y in kv]; n = x[0].shape[1]
+            for l in range(L): k.update(x[0][l].float(), x[1][l].float(), l)
+            out.append(exact(ids[P:][None].expand(n, -1), past_key_values=k, position_ids=torch.arange(P, P + a.cont, device=DEV)[None].expand(n, -1)).logits.log_softmax(-1))
+        return torch.cat(out)
+
+    def moved(ref, x): return torch.nan_to_num((ref.exp() * (ref - x)).sum(-1).amax(-1), nan=1e9, posinf=1e9).tolist()
+    trip = lambda kv: [layerwise(convert, x) for x in kv]; rows, clean, t0 = [], [], time.time()
+    for s, (domain, ids) in enumerate(prompts()):
+        ref = logp(trip(prefill(ids, R)), ids); floor = [moved(ref[:1], logp(trip(prefill(ids, n)), ids)[:1])[0] for n in RERUNS]; clean.append(dict(prompt=s, domain=domain, reruns=floor))
+        for control in (True, False):                                        # the same harness without a defect must raise no alarm
+            plan, cos, sin = [], *(x.expand(R, -1, -1).clone() for x in table)
+            for r in range(R):
+                rng = random.Random(f"{a.seed}-{s}-{r}"); t = rng.randrange(P - 64)
+                d = dict(kind="none" if control else KINDS[r % len(KINDS)], lane=rng.randrange(32), bit=rng.randrange(15), pair=rng.randrange(D // 2), sine=rng.randrange(2), at=t, by=rng.choice((1, 2, 8, 32)), layer=rng.choice((None, rng.randrange(L))), kv=rng.randrange(2)); plan.append(d)
+                if d["kind"] == "table_bit": (cos, sin)[d["sine"]].view(torch.int16)[r][:, [d["pair"], d["pair"] + D // 2]] ^= 1 << d["bit"]
+                for x, y in zip((cos, sin), table):
+                    if d["kind"] == "table_row": x[r, t] = y[t + d["by"]]
+                    if d["kind"] == "table_shift": x[r, t + d["by"]:] = y[t: P - d["by"]]
+            now.update(watch=True, plan=plan, table=(cos, sin), tags={}, twice=torch.zeros(R, dtype=torch.bool, device=DEV), product=torch.zeros(R, device=DEV)); kv = prefill(ids, R); now["watch"] = False
+            tag, receive, differs, got = torch.zeros(R, device=DEV), torch.zeros(R, device=DEV), torch.zeros(R, dtype=torch.bool, device=DEV), []
+            own = [rope_check_vectors(x.float(), y.float()) / (x.float() ** 2 + y.float() ** 2)[:, None] for x, y in zip(cos, sin)]     # each sender knows only its own table
+            for j in (0, 1):
+                back = []
+                for l in range(L):
+                    x, g = kv[j][l], now["tags"][l, j]; codes, scales = mx_encode(x, F); v, step = mx_decode(codes, scales, F); differs |= (~conversion_ok(x, codes, scales, F)).flatten(1).any(1); back.append(v.to(torch.bfloat16))
+                    for r in range(R):
+                        u = own[r] if j == 0 else check[1]
+                        tag[r] = torch.maximum(tag[r], score(x[r], g[r], u, roundings=rounds[j]).max()); receive[r] = torch.maximum(receive[r], score(back[-1][r], g[r], check[j], noise=noise_code(x[r], u, step[r], rounds[j])).max())
+                got.append(torch.stack(back))
+            kl = [0.0] * R if control else moved(ref, logp(got, ids)); value = lambda x: [round(min(y, 1e9), 3) for y in x.tolist()]
+            for d, k, *e in zip(plan, kl, value(now["product"]), now["twice"].tolist(), value(tag), differs.tolist(), value(receive)):
+                rows.append(d | dict(prompt=s, kl=round(k, 6), damaging=k > max([0.01] + floor)) | dict(zip(("product", "twice", "tag", "compare", "receive"), e)))
+        print(f"prompt {s}, {time.time() - t0:.0f}s", flush=True)
+    commit = ROOT / "COMMIT"; out = dict(commit=commit.read_text().strip() if commit.exists() else None, model=a.model, format="MXINT8", prompt=P, continuation=a.cont, seed=a.seed, hardware=torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu", clean=clean, rows=rows)
+    report(rows)
+    if a.layers: return
+    d = ROOT / "results" / "repeat"; d.mkdir(parents=True, exist_ok=True); (d / f"{a.model.split('/')[-1]}_{'mi300x' if DEV == 'cuda' else 'cpu'}_p{P}.json").write_text(json.dumps(out) + "\n", newline="\n"); print("REPEAT_DONE", flush=True)
+
+
+def report(rows):
+    print(f"{'defect':14s}{'all':>5s}{'damaging':>9s} | caught, of the damaging: product, rotate twice, no-tag chain, sender tag, receiver tag, KVWitness")
+    for k in ("none",) + KINDS:
+        x = [r for r in rows if r["kind"] == k]; y = x if k == "none" else [r for r in x if r["damaging"]]
+        see = [(r["product"] > 8, r["twice"], r["product"] > 8 or r["twice"] or r["compare"], r["tag"] > 8, r["receive"] > 12, r["tag"] > 8 or r["compare"] or r["receive"] > 12) for r in y]
+        print(f"{k:14s}{len(x):5d}{len(y):9d} |", *(sum(z) for z in zip(*see)), "| highest scores", *(max((r[n] for r in x), default=0) for n in ("product", "tag", "receive")) if k == "none" else ())
+
+
+if __name__ == "__main__": main()
