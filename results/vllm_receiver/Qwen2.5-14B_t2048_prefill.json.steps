@@ -1,0 +1,168 @@
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [2.901195764541626, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [2.95885968208313, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.026528835296631, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.3483221530914307, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.04052996635437, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.1232967376708984, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.040518283843994, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.245251178741455, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.5282416343688965, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.0684595108032227, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.076345205307007, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.321157217025757, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.07155704498291, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.1010901927948, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.169620990753174, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.3411262035369873, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.262324094772339, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.0302047729492188, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.437025547027588, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.0911784172058105, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.0848467350006104, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [2.9553377628326416, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.426142930984497, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [2.9276604652404785, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [2.9474873542785645, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.465510606765747, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.1295740604400635, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.5424118041992188, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.1495378017425537, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.1675233840942383, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.2322258949279785, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [2.9955296516418457, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.300044059753418, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.187260866165161, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.0248525142669678, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.034794807434082, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.0875635147094727, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [2.962853193283081, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.160341501235962, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.4194607734680176, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.0870232582092285, 1.0, 1.0, 0.0], "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "receiver", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "checksum", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "none", "fault": null, "tokens": 1984, "ok": true, "scores": null, "ms": {}}
+{"event": "send", "mode": "kvwitness", "fault": null, "tokens": 1984, "ok": true, "scores": [3.0154294967651367, 1.0, 1.0, 0.0], "ms": {}}

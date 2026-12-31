@@ -188,12 +188,12 @@ for m in MODELS.values():
 for k, x in low.items():
     if x: out[f"New{k}Cheap"] = pct(sum(x), len(x)); assert PARTIAL or num(len(x)) == out[f"New{k}N"]
 # Only the receiver checks (serve.py with KVW_FOURTH=receiver)
-bare_s, bare_r, bare_p = [], [], []
-for m in MODELS.values():
+bare_s, bare_r, bare_p, bare_all = [], [], [], []
+for k, m in MODELS.items():
     b = R / "vllm_receiver" / f"{m}_t2048"
     if len(files(f"{b}_plain.json", f"{b}_prefill.json", f"{b}_decode.json")) < 3: continue
-    s, r = speed.paired(f"{b}_prefill.json", fourth="receiver"), speed.paired(f"{b}_decode.json", fourth="receiver"); q = json.load(open(f"{b}_plain.json"))["median_ms"]; bare_s.append(s["receiver"][0]); bare_r.append(r["receiver"][0]); bare_p.append(100 * s["receiver"][0] / q)
-if bare_s: (out["BareSendLow"], out["BareSendHigh"]), (out["BareRecvLow"], out["BareRecvHigh"]), (out["BareLow"], out["BareHigh"]) = span(bare_s), span(bare_r), span(bare_p)
+    s, r = speed.paired(f"{b}_prefill.json", fourth="receiver"), speed.paired(f"{b}_decode.json", fourth="receiver"); q = json.load(open(f"{b}_plain.json"))["median_ms"]; bare_s.append(s["receiver"][0]); bare_r.append(r["receiver"][0]); bare_p.append(100 * s["receiver"][0] / q); bare_all.append(100 * s["kvwitness"][0] / q); out[k + "Bare"], out[k + "All"] = f"{bare_p[-1]:.1f}", f"{bare_all[-1]:.1f}"
+if bare_s: (out["BareSendLow"], out["BareSendHigh"]), (out["BareRecvLow"], out["BareRecvHigh"]), (out["BareLow"], out["BareHigh"]), (out["AllLow"], out["AllHigh"]) = span(bare_s), span(bare_r), span(bare_p), span(bare_all)      # both kinds of sender, timed in the same run
 contact = ROOT / "paper" / "contact.txt"                                     # local file, not in the repository
 out["Contact"] = contact.read_text(encoding="utf-8").strip() if contact.exists() else ""
 if not PARTIAL: assert out["ChainFull"] == out["NewLastFull"]                 # the abstract gives one number for both
