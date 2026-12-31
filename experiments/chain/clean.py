@@ -3,7 +3,7 @@
 Every head and token of the K and V cache is scored in BF16 and again after the MX round trip with the sealed noise byte, and every
 512-column group of the other linear layers is scored in BF16. Scores are counted in bins of 0.1, so that the tail is visible and not only the highest value.
 
-Usage: python clean.py --model M [--tokens 1024 4000 8000] [--batch 8]
+Usage: python clean.py --model M [--tokens 1024 4000 8000] [--fresh]     (--fresh takes text that the default runs do not touch)
 """
 import argparse, json, os, sys, time
 from pathlib import Path
@@ -17,7 +17,7 @@ from kvwitness import FORMATS, TagMaker, mx_decode, mx_encode, noise_code, norma
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen2.5-7B"); ap.add_argument("--tokens", type=int, nargs="+", default=[1024, 4000, 8000]); ap.add_argument("--formats", nargs="+", default=["MXINT8", "MXFP8", "MXFP6", "MXFP4"])
-a = ap.parse_args(); DEV, GROUP, BINS = "cuda" if torch.cuda.is_available() else "cpu", 512, 400
+ap.add_argument("--fresh", action="store_true"); a = ap.parse_args(); DEV, GROUP, BINS = "cuda" if torch.cuda.is_available() else "cpu", 512, 400
 
 
 @torch.no_grad()
@@ -48,7 +48,7 @@ def main():
     for T in a.tokens:
         cos, sin = model.model.rotary_emb(torch.zeros(1, 1, device=DEV), torch.arange(T, device=DEV)[None]); check = rope_check_vectors(cos[0], sin[0]), tag_vectors(D, DEV)
         for domain, texts in sets.items():
-            ids = tok("\n\n".join(texts), return_tensors="pt").input_ids[0]; n = min(len(ids) // T, 60 * 1024 // T); used[f"{domain} {T}"] = n
+            ids = tok("\n\n".join(texts), return_tensors="pt").input_ids[0]; ids = ids[60 * 1024:] if a.fresh else ids; n = min(len(ids) // T, 60 * 1024 // T); used[f"{domain} {T}"] = n
             for i in range(n):
                 now["where"] = [domain, T, i]; kv = model(ids[i * T:(i + 1) * T][None].to(DEV), use_cache=True, logits_to_keep=1).past_key_values
                 for l, y in enumerate(kv.layers):
@@ -61,7 +61,7 @@ def main():
     commit = ROOT / "COMMIT"; d = ROOT / "results" / "clean"; d.mkdir(parents=True, exist_ok=True)
     out = dict(commit=commit.read_text().strip() if commit.exists() else None, model=a.model, prompts=used, bin_width=0.1, checks={k: int(h.sum()) for k, h in hist.items()},
                highest={k: dict(score=v[0], domain=v[1], tokens=v[2], prompt=v[3], layer=v[4], head_or_group=v[-2], position=v[-1]) for k, v in top.items()}, histogram={k: h.tolist()[: int(h.nonzero().max()) + 1] for k, h in hist.items()})
-    (d / f"{a.model.split('/')[-1]}_{'mi300x' if DEV == 'cuda' else 'cpu'}.json").write_text(json.dumps(out) + "\n", newline="\n"); print("CLEAN_DONE", flush=True)
+    (d / f"{a.model.split('/')[-1]}_{'mi300x' if DEV == 'cuda' else 'cpu'}{'_fresh' if a.fresh else ''}.json").write_text(json.dumps(out) + "\n", newline="\n"); print("CLEAN_DONE", flush=True)
 
 
 main()

@@ -35,12 +35,13 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen2.5-7B"); ap.add_argument("--prompt", type=int, default=1024); ap.add_argument("--cont", type=int, default=24)
 ap.add_argument("--prompts", type=int, default=100); ap.add_argument("--groups", type=int, default=6); ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--format", default="MXINT8", choices=[f for f in FORMATS])
+ap.add_argument("--rescore", help="an earlier result file: inject the same faults, compute only the checks again and take the damage from the file")
 a = ap.parse_args(); P, F, GROUP, RERUNS = a.prompt, FORMATS[a.format], 512, (1, 2, 3, 5, 8)
 LAST = VALUES[:1] + VALUES[2:] + ("scale_bit",)
 ROWS = [(s, k) for s in ("upstream", "project", "project_tag", "rope", "store") for k in VALUES if (s, k) != ("project_tag", "stale")]
 ROWS += [("encode", k) for k in CONVERT + ("scale_bit",)] + [("decode", k) for k in LAST] + [("ulp", "ulp")] * 6
 R = len(ROWS)
-COMMIT = (ROOT / "COMMIT").read_text().strip() if (ROOT / "COMMIT").exists() else None
+COMMIT = (ROOT / "COMMIT").read_text().strip() if (ROOT / "COMMIT").exists() else None; SOURCE = {}
 
 
 def prompts():
@@ -117,7 +118,9 @@ def main():
         w = lambda x: x.nan_to_num(nan=1e9, posinf=1e9).amax((0, 2, 3))
         both = [torch.stack((w(peak(x) / hi[j]), w(zero(x).float()), torch.maximum(w(size(x) / hi[4 + j]), w(lo[j] / size(x).clamp_min(1e-9))))) for j, x in enumerate(kv)]
         return torch.maximum(*both).T.tolist()
-    exact = AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.float32).to(DEV).eval(); lib.apply_rotary_pos_emb = rope_with_faults
+    exact = None if a.rescore else AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.float32).to(DEV).eval(); lib.apply_rotary_pos_emb = rope_with_faults
+    before = json.load(open(a.rescore)) if a.rescore else None
+    if before: assert (before["model"], before["format"], before["prompt"], before["seed"], before["rows_per_batch"]) == (a.model, a.format, P, a.seed, R); SOURCE["rescored_from"] = before["commit"]
 
     def logp(kv, ids):
         k = DynamicCache(); n = kv[0].shape[1]
@@ -134,10 +137,11 @@ def main():
         donor = dict(raw=raw, kv=[x[:, 0].clone() for x in clean])
         if old is None: old = donor; continue
         assert all(torch.equal(x, y) for x, y in zip(clean, prefill(ids, R))), "two identical batches differ"
-        ref = logp(trip(clean), ids); reruns = []
-        for n in RERUNS:
+        ref = None if before else logp(trip(clean), ids); reruns = []
+        for n in () if before else RERUNS:
             kl, top = moved(ref[:1], logp(trip(prefill(ids, n)), ids)[:1]); reruns.append((round(kl[0], 6), top[0]))
-        clean_rows.append(dict(prompt=s, domain=domain, reruns=reruns, simple=simple([x[:, :1] for x in clean])[0]))
+        clean_rows.append(dict(prompt=s, domain=domain, reruns=before["clean"][s]["reruns"] if before else reruns, simple=simple([x[:, :1] for x in clean])[0]))
+        assert not before or clean_rows[-1] == before["clean"][s], f"prompt {s} differs from the earlier run"
         for g in range(a.groups):
             plan, info, late = {}, [], []
             for r, (site, kind) in enumerate(ROWS):
@@ -172,9 +176,12 @@ def main():
                 for l in range(L):
                     tag = torch.maximum(tag, score(kv[j][l], g_[l], check[j], roundings=rounds[j]).amax((1, 2))); rx = torch.maximum(rx, score(v[l], g_[l], check[j], noise=sealed[l]).amax((1, 2)))
                 got.append(v)
-            cheap = simple(kv); kl, top = moved(ref, logp(got, ids)); value = lambda x: [round(min(y, 1e9), 3) for y in x.tolist()]
+            cheap = simple(kv); value = lambda x: [round(min(y, 1e9), 3) for y in x.tolist()]
+            if before: was = [dict(zip(before["columns"], x)) for x in before["rows"][len(rows):len(rows) + R]]; kl, top = [x["kl"] for x in was], [x["top1"] for x in was]
+            else: kl, top = moved(ref, logp(got, ids))
             for i, k, t1, *e in zip(info, kl, top, value(now["upstream"]), value(now["abft"]), value(tag), compared.tolist(), value(rx), cheap):
                 rows.append(i | dict(prompt=s, kl=round(k, 6), top1=t1, upstream=e[0], abft=e[1], tag=e[2], compare=e[3], receive=e[4], simple=[round(min(y, 1e9), 3) for y in e[5]]))
+            if before: assert all(x[k] == y[k] for x, y in zip(rows[-R:], was) for k in x if k not in ("tag", "receive")), f"prompt {s}: a fault differs from the earlier run"
         old = donor
         if s % 5 == 0:
             print(f"prompt {s}, {time.time() - t0:.0f}s", flush=True)
@@ -192,7 +199,7 @@ got_clean = lambda x: mx_decode(*mx_encode(x, F), F)[0].to(torch.bfloat16)
 
 def save(rows, clean_rows):
     d = ROOT / "results" / "chain"; d.mkdir(parents=True, exist_ok=True); keys = list(rows[0]) if rows else []
-    out = dict(commit=COMMIT, model=a.model, format=a.format, prompt=P, continuation=a.cont, seed=a.seed, rows_per_batch=R, reruns=RERUNS,
+    out = dict(commit=COMMIT, **SOURCE, model=a.model, format=a.format, prompt=P, continuation=a.cont, seed=a.seed, rows_per_batch=R, reruns=RERUNS,
                hardware=torch.cuda.get_device_name(0) if DEV == "cuda" else "cpu", clean=clean_rows, columns=keys, rows=[[r[k] for k in keys] for r in rows])
     (d / f"{a.model.split('/')[-1]}_{'mi300x' if DEV == 'cuda' else 'cpu'}_{a.format}_p{P}{f'_seed{a.seed}' if a.seed else ''}.json").write_text(json.dumps(out) + "\n", newline="\n")
 

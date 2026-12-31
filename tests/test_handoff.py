@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from kvwitness import FORMATS, IntegrityError, TagMaker, digest, handoff, mx_decode, mx_encode, normalise, seal, tag_vectors, unseal
+from kvwitness import FORMATS, IntegrityError, TagMaker, digest, handoff, mx_decode, mx_encode, normalise, rope_check_vectors, seal, tag_vectors, unseal
 from kvwitness.tag import apply_rope, noise_code, score
 
 LIMITS = {"BF16": 6.0, "MXFP8": 12.0}
@@ -146,6 +146,14 @@ def test_check_before_a_key_norm_finds_what_the_norm_hides(value):
     assert norm(bad)[1, 5].abs().max() < 0.2 * norm(raw)[1, 5].abs().max()                                                       # the cached key is badly wrong
     assert score(norm(bad), normalise(TagMaker(w, None, H, gain)(x), bad, 1e-6), u, roundings=4)[1, 5] < 8                     # and its tag agrees with it
     before = score(bad, plain, u); assert before[1, 5] > 8 and score(raw, plain, u).max() < 8
+
+def test_pairs_that_cancel_in_rope_raise_no_alarm():
+    """Two large values that rotate into one large and one near zero: the error of the small one has the size of the large ones."""
+    torch.manual_seed(4); T, D = 20000, 128; angle = 0.25 * torch.pi + 0.02 * torch.randn(T, 1); cos, sin = (f(angle).expand(T, D).to(torch.bfloat16).float() for f in (torch.cos, torch.sin))
+    raw = 0.01 * torch.randn(T, D); raw[:, 57] = -3 - torch.rand(T); raw[:, 57 + 64] = raw[:, 57] * (1 + 0.02 * torch.randn(T)); raw = raw.to(torch.bfloat16)
+    tags = (raw.float().unsqueeze(1) * tag_vectors(D)).sum(-1); a, b = raw.chunk(2, -1); c, s_ = cos[:, :64].to(torch.bfloat16), sin[:, :64].to(torch.bfloat16)
+    k = torch.cat((a * c - b * s_, b * c + a * s_), -1); u = rope_check_vectors(torch.cos(angle).expand(T, D), torch.sin(angle).expand(T, D))
+    assert k.dtype == torch.bfloat16 and k[:, [57, 121]].abs().amin(-1).median() < 0.1 and score(k, tags, u).max() < 8
 
 def test_tag_follows_a_key_norm(kv):
     """Qwen3 applies RMSNorm to each head's keys between the projection and RoPE."""

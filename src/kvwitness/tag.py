@@ -84,12 +84,15 @@ def _variance(values, check, step, roundings):
 
     roundings: how often the entry was rounded to BF16 on its way. The projection and RoPE make 2, a key norm adds 2 more
     (the norm and its gain). An entry checked in BF16 is allowed one rounding extra.
+
+    RoPE computes both values of a pair from the same two inputs. If these nearly cancel, one result is close to zero, but
+    its error still has the size of the inputs. Both values of a pair of keys therefore count with the larger of their two steps.
     """
-    base = bf16_step(values)
-    var = (roundings + 1) * base.square() if step is None else roundings * base.square() + step.square()
-    if check.dim() == 2:
-        return var.sum(-1, keepdim=True)                                    # check values are +1 or -1
-    return torch.stack([(var * check[:, i].square()).sum(-1) for i in range(N_TAGS)], -1)
+    base = bf16_step(values); r = roundings + (step is None)
+    if check.dim() == 2:                                                    # not rotated; check values are +1 or -1
+        return (r * base.square() if step is None else r * base.square() + step.square()).sum(-1, keepdim=True)
+    var = 2 * r * torch.maximum(*base.chunk(2, -1)).square().sum(-1)        # the squares of the two check values of a pair add up to 2
+    return torch.stack([var if step is None else var + (step.square() * check[:, i].square()).sum(-1) for i in range(N_TAGS)], -1)
 
 
 def noise_code(values, check, step=None, roundings=2):
