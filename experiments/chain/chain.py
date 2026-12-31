@@ -26,8 +26,8 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, DynamicCache
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT / "experiments" / "demo")]
-from handoff_demo import CONVERT, VALUES, corrupt_conversion, corrupt_values, draw  # noqa: E402
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "experiments")]
+from faults import CONVERT, VALUES, corrupt_conversion, corrupt_values, draw  # noqa: E402
 from kvwitness import FORMATS, TagMaker, conversion_ok, mx_decode, mx_encode, noise_code, normalise, rope_check_vectors, score, tag_vectors  # noqa: E402
 
 DEV = "cuda" if torch.cuda.is_available() else "cpu"

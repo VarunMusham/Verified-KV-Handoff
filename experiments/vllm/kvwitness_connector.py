@@ -23,8 +23,8 @@ from vllm.forward_context import get_forward_context, is_forward_context_availab
 from vllm.model_executor.layers import linear as vllm_linear
 from vllm.model_executor.layers import rotary_embedding
 
-ROOT = Path(__file__).resolve().parents[2]; sys.path[:0] = [str(ROOT / "src"), str(ROOT / "experiments" / "demo")]
-from handoff_demo import CONVERT, VALUES, corrupt_conversion, corrupt_values, draw  # noqa: E402
+ROOT = Path(__file__).resolve().parents[2]; sys.path[:0] = [str(ROOT / "src"), str(ROOT / "experiments")]
+from faults import CONVERT, VALUES, corrupt_conversion, corrupt_values, draw  # noqa: E402
 from kvwitness import FORMATS, TagMaker, conversion_ok, mx_decode, mx_encode, noise_code, score, tag_vectors  # noqa: E402
 from kvwitness import handoff  # noqa: E402
 from kvwitness.tag import LASTING, apply_rope, lasting  # noqa: E402
