@@ -68,7 +68,7 @@ out["NoTag"], out["ApartN"], out["Apart"] = pct(sum(map(bare, x)), len(x)), num(
 out["OnlyReceiver"] = num(sum(r["kvwitness"] and not (bare(r) or sender(r)) for r in x))
 for k, site in SITES.items(): y = [r for r in hurt if r["site"] == site]; out[k + "Apart"] = pct(sum(map(apart, y)), len(y))
 early = [r for r in x if r["site"] in ("project", "rope", "store")]; out["EarlyN"], out["EarlyAbft"], out["EarlyCheap"], out["EarlyKvw"] = num(len(early)), *(pct(sum(r[k] for r in early), len(early)) for k in ("abft", "cheap", "kvwitness"))     # without the two conversions
-wrong = [r for r in x if r["kind"] in ("stale", "swapped")]; out["WrongCheap"] = num(sum(r["cheap"] for r in wrong))
+wrong = [r for r in x if r["kind"] in ("stale", "swapped")]; out["WrongCheap"], out["WrongEnd"] = num(sum(r["cheap"] for r in wrong)), num(sum(r["tag_end"] for r in wrong)); out["EarlyTag"] = pct(sum(r["tag"] > 8 for r in early), len(early))     # the tag on the BF16 entry, for a handoff without MX
 out["FirstN"], out["FirstKvw"] = num(len(first)), pct(sum(r["kvwitness"] for r in first), len(first))
 slip = [r for r in every if r["site"] in CHAIN and r["changed"] and not r["kvwitness"]]; ctrl = [r for r in every if r["site"] == "ulp" and r["changed"]]      # both count only what changed the output
 for k, x in dict(Slip=slip, Control=ctrl).items():
@@ -175,6 +175,25 @@ if far:
     out |= dict(FarTrials=num(len(y)), FarN=num(len(z)), FarEnd=pct(sum(late(r, "far", "far_all") for r in z), len(z)), FarNear=pct(sum(late(r, "receive", "receive_all") for r in z), len(z)), FarDiffer=num(sum(late(r, "far", "far_all") != late(r, "receive", "receive_all") for r in y)))
 if not PARTIAL: assert float(out["ChainFull"]) - float(out["ChainEnd"]) < 1 and max(float(out[k + "Full"]) - float(out[k + "End"]) for k in SITES if k + "Full" in out and SITES[k] in CHAIN) < 1.35     # as the paper says
 if far and not PARTIAL: assert out["FarDiffer"] == "0" and len(far) == 12000
+# Simple checks on the second lasting-defect run (repeat.py --simple repeats it), at both servers, with the tightest limits without a false alarm
+low = {k: [] for k in KEYS}
+for m in MODELS.values():
+    for p, q in zip(files(R / "repeat_simple" / f"{m}_mi300x_p1024_seed1.json"), files(R / "repeat" / f"{m}_mi300x_p1024_seed1.json")):
+        x, old = json.load(open(p))["rows"], json.load(open(q))["rows"]; assert len(x) == len(old)
+        for r, o in zip(x, old): assert all(r[k] == o[k] for k in ("kind", "lane", "bit", "damaging", "compare")), "not the same defects"
+        top = [[max(r[k][i] for r in x if r["kind"] == "none") for i in range(3)] for k in ("simple", "simple_late")]
+        for r in x:
+            r["cheap"] = r["product"] > 8 or any(v > t for k, u in zip(("simple", "simple_late"), top) for v, t in zip(r[k], u))
+            for k, kinds in KEYS.items(): low[k] += [r["cheap"]] * (r["damaging"] and r["kind"] in kinds)
+for k, x in low.items():
+    if x: out[f"New{k}Cheap"] = pct(sum(x), len(x)); assert PARTIAL or num(len(x)) == out[f"New{k}N"]
+# Only the receiver checks (serve.py with KVW_FOURTH=receiver)
+bare_s, bare_r, bare_p = [], [], []
+for m in MODELS.values():
+    b = R / "vllm_receiver" / f"{m}_t2048"
+    if len(files(f"{b}_plain.json", f"{b}_prefill.json", f"{b}_decode.json")) < 3: continue
+    s, r = speed.paired(f"{b}_prefill.json", fourth="receiver"), speed.paired(f"{b}_decode.json", fourth="receiver"); q = json.load(open(f"{b}_plain.json"))["median_ms"]; bare_s.append(s["receiver"][0]); bare_r.append(r["receiver"][0]); bare_p.append(100 * s["receiver"][0] / q)
+if bare_s: (out["BareSendLow"], out["BareSendHigh"]), (out["BareRecvLow"], out["BareRecvHigh"]), (out["BareLow"], out["BareHigh"]) = span(bare_s), span(bare_r), span(bare_p)
 contact = ROOT / "paper" / "contact.txt"                                     # local file, not in the repository
 out["Contact"] = contact.read_text(encoding="utf-8").strip() if contact.exists() else ""
 if not PARTIAL: assert out["ChainFull"] == out["NewLastFull"]                 # the abstract gives one number for both
