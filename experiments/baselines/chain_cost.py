@@ -1,6 +1,7 @@
 """Cost of guarding an entry from the projection to the conversion, with one travelling tag or with a separate check for each step.
 
     tag       the tag of each K and V projection, scored on the rotated entry (Qwen3: also on the key before its norm)
+    tag_all   the same, and all tokens of a head judged together
     separate  the same product checksum, scored on the raw projection, then norm and rotation of the keys done again and compared, and
               a digest of the entry taken after rotation and again before conversion, for the time it is stored
 Both chains go on with the same comparison after conversion and the same digests of the record, which are left out here.
@@ -18,13 +19,15 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from kvwitness import TagMaker, normalise, rope_check_vectors, score, tag_vectors  # noqa: E402
 from kvwitness.handoff import digest_tensor, sum_words  # noqa: E402
-from kvwitness.tag import apply_rope  # noqa: E402
+from kvwitness.tag import apply_rope, lasting  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen2.5-7B"); ap.add_argument("--tokens", type=int, default=2048); ap.add_argument("--reps", type=int, default=20)
 ap.add_argument("--layers", type=int, help="keep only the first layers, to test this script; nothing is saved")
 a = ap.parse_args(); dev = "cuda" if torch.cuda.is_available() else "cpu"; build = torch.compile if dev == "cuda" else lambda f: f
-check = build(lambda y, t, u, r: score(y, t, u, roundings=r).amax()); kernel = build(sum_words); turn = build(apply_rope); differ = build(lambda x, y: (x != y).any())      # rotation and its repetition must be the same compiled code, or rounding differs
+check = build(lambda y, t, u, r: score(y, t, u, roundings=r).amax()); kernel = build(sum_words)
+def both_ways(y, t, u, r): z = score(y, t, u, roundings=r); return torch.maximum(z.amax(), 4 * lasting(z).amax())      # limits 8 and 2
+check_all = build(both_ways); turn = build(apply_rope); differ = build(lambda x, y: (x != y).any())      # rotation and its repetition must be the same compiled code, or rounding differs
 
 
 def timed(fn):
@@ -50,7 +53,7 @@ def main():
     both = [TagMaker(torch.cat([x.self_attn.k_proj.weight] * 2), None if x.self_attn.k_proj.bias is None else torch.cat([x.self_attn.k_proj.bias] * 2), 2 * H, torch.cat((torch.ones(H, D, device=dev), n.weight.expand(H, D)))) for x, n in zip(layers, norms)] if normed else None
 
     def tags(j): return torch.stack([m[j](store[l, j][0])[0] for l, m in enumerate(plain)])
-    def tag():
+    def tag(check=check):
         z = check(V, tags(1), u[1], 2)
         if not normed: return torch.maximum(z, check(K, tags(0), u[0], 2))
         t = torch.stack([m(store[l, 0][0])[0] for l, m in enumerate(both)])
@@ -58,7 +61,7 @@ def main():
     def separate():
         z = torch.maximum(check(raws[0], tags(0), u[1], 2), check(V, tags(1), u[1], 2)); wrong = differ(turn(again(), cos, sin), K)
         first, last = (digest_tensor(K, V, kernel=kernel) for _ in range(2)); return torch.where(wrong | (first != last), torch.inf, z)
-    steps = dict(tag=tag, separate=separate); clean = {k: round(f().item(), 2) for k, f in steps.items()}
+    steps = dict(tag=tag, tag_all=lambda: tag(check_all), separate=separate); clean = {k: round(f().item(), 2) for k, f in steps.items()}
     for f in steps.values(): f(); f()
     ms = {k: [] for k in steps}
     for i in range(a.reps):
