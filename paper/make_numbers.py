@@ -74,7 +74,7 @@ twice = [json.load(open(p))["median_ms"] for p in files(*(R / "baselines" / f"{m
 if twice: (out["TwiceLow"], out["TwiceHigh"]), (out["TagLow"], out["TagHigh"]) = span([t["recompute"] for t in twice]), span([t["tag"] for t in twice])
 
 # Faults inside vLLM
-n, text = {}, dict(Open=0, Kvw=0, N=0, Passed=0, Back=0)
+n, text = {}, dict(Open=0, Kvw=0, N=0, Passed=0, Back=0); ulp = dict(N=0, Changed=0, Refused=0)
 for m in SERVED:
     for f in ("project", "encode", "decode", "clean"):
         side = "decode" if f == "decode" else "prefill"
@@ -89,7 +89,12 @@ for m in SERVED:
         text["N"] += len(a); text["Open"] += sum(x != y for x, y in zip(a, good["none"]))
         wrong = [x != (y if s["ok"] else z) for x, y, z, s in zip(c, good["kvwitness"], first, sent)]; text["Kvw"] += sum(wrong)
         if f == "project": text["Passed"] += sum(s["ok"] for s in sent); text["Back"] += sum(w for w, s in zip(wrong, sent) if s["ok"])
+    if len(files(*(f"{b}_{k}_ulp_decode.json" for k in ("none", "kvwitness")), f"{b}_kvwitness_ulp_prefill.json.steps")) == 3:      # the control: one rounding step in one value
+        x = read("none_ulp_decode"); sent = [x for x in map(json.loads, open(f"{b}_kvwitness_ulp_prefill.json.steps")) if x.get("event") == "send"][8:]
+        ulp["N"] += len(x); ulp["Changed"] += sum(p != q for p, q in zip(x, good["none"])); ulp["Refused"] += sum(not s["ok"] for s in sent)
 if text["N"]: out |= {f"Text{k}": num(v) for k, v in text.items()}
+if text["Passed"]: assert text["Kvw"] == text["Back"], "a changed text did not come from an undetected computation fault"; out["PassedShare"] = f"{100 * text['Back'] / text['Passed']:.0f}"
+if ulp["N"]: out |= {f"Ulp{k}": num(v) for k, v in ulp.items()} | dict(UlpShare=f"{100 * ulp['Changed'] / ulp['N']:.0f}")
 for f, (a, b) in n.items(): out[f"Serve{f.title()}Caught"], out[f"Serve{f.title()}N"] = num(a), num(b)
 
 # What the payload format does to fault-free output: share of prompts whose next distribution moves by more than 0.01
